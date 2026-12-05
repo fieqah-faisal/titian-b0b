@@ -34,6 +34,7 @@ imports, so this stays importable and testable offline.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -102,7 +103,9 @@ class ExtractionCache:
         if not self.enabled:
             return None
         hit = self._store.get(cache_key(text))
-        return dict(hit) if hit is not None else None
+        # Deep copy so a caller mutating a nested list (e.g. ``needs``) in the
+        # returned dict cannot corrupt the in-memory store.
+        return copy.deepcopy(hit) if hit is not None else None
 
     def set(self, text: str, result: dict[str, Any]) -> None:
         """Store ``result`` as the cached extraction output for ``text``.
@@ -113,7 +116,9 @@ class ExtractionCache:
         """
         if not self.enabled:
             return
-        self._store[cache_key(text)] = dict(result)
+        # Deep copy on store too, so later mutation of the caller's dict (incl.
+        # nested lists) cannot change what's cached.
+        self._store[cache_key(text)] = copy.deepcopy(result)
         self._flush()
 
     def _flush(self) -> None:
