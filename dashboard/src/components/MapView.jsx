@@ -23,8 +23,8 @@ import {
 import { db } from '../firebase'
 import { COLORS, roadDisplayName } from '../lib/display'
 
-// First 40 chars of a case summary, for log lines.
-const shortSummary = (s) => (s ?? '').slice(0, 40)
+// Case summary text for log lines (full text; the trace wraps and scrolls).
+const caseSummaryForLog = (s) => (s ?? '').trim()
 
 // Invisible fat stroke drawn on top of the roads so they're easy to click.
 const ROAD_HIT_STYLE = { weight: 14, opacity: 0 }
@@ -454,7 +454,7 @@ function MapView({
         case_id: selectedCase.id,
         actor: 'coordinator',
         tool: 'confirm_location',
-        summary: `Location confirmed for ${shortSummary(selectedCase.summary_en)}`,
+        summary: `Location confirmed for ${caseSummaryForLog(selectedCase.summary_en)}`,
       })
     } catch {
       flashToast('Could not save location')

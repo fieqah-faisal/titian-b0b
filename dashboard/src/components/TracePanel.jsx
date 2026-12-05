@@ -65,7 +65,7 @@ function TracePanel({ log = [], loading = false }) {
   }, [log])
 
   return (
-    <section className="flex-1 rounded-lg border border-gray-300 bg-white p-4">
+    <section className="flex-shrink-0 rounded-lg border border-gray-300 bg-white p-4">
       <h2 className="text-base font-semibold text-gray-800">Trace</h2>
 
       {loading && log.length === 0 ? (
@@ -77,17 +77,17 @@ function TracePanel({ log = [], loading = false }) {
           {log.map((entry) => (
             <li
               key={entry.id}
-              className={`flex items-start justify-between gap-2 rounded px-1 py-0.5 transition-colors duration-500 ${
+              className={`rounded px-1 py-0.5 transition-colors duration-500 ${
                 highlighted.has(entry.id) ? 'bg-yellow-100' : ''
               }`}
             >
-              <span className="text-gray-800">
+              <div className="mb-0.5 text-sm text-gray-400">
+                {formatTime(entry.time)}
+              </div>
+              <p className="break-words whitespace-pre-wrap text-gray-800">
                 <span className="font-semibold">{actorLabel(entry.actor)}:</span>{' '}
                 {humanizeRoadIds(entry.summary, roadNames)}
-              </span>
-              <span className="flex-shrink-0 text-sm text-gray-400">
-                {formatTime(entry.time)}
-              </span>
+              </p>
             </li>
           ))}
         </ul>
