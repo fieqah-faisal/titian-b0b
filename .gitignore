@@ -13,3 +13,8 @@ cache.json
 # Test artifacts (Person A / backend)
 .hypothesis/
 .pytest_cache/
+
+# osmnx HTTP cache (OpenStreetMap API responses from scripts/download_map.py);
+# speeds up reruns, not demo data, never committed. Our extraction cache is the
+# single cache.json file above.
+cache/

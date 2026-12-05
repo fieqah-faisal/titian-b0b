@@ -24,6 +24,7 @@ locations.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from typing import Any
 
@@ -33,6 +34,32 @@ from backend.extractor.base import Extractor
 __all__ = ["main", "build_parser"]
 
 _PROG = "python -m backend"
+
+# Repo root = parent of the backend/ package. The team convention (and the bot)
+# keep the live .env at the repo root alongside serviceAccount.json; a relative
+# GOOGLE_APPLICATION_CREDENTIALS path resolves from the cwd when run from root.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_env() -> None:
+    """Load .env into the environment BEFORE config is read.
+
+    This must run before :func:`backend.config.load_config`, which reads from
+    ``os.environ``. Without it, a ``.env``-only ``FIREBASE_PROJECT_ID`` is
+    invisible and config fail-fasts even though the file is correct.
+
+    Loads the root ``.env`` first, then ``backend/.env`` if present, with
+    ``override=False`` so a variable already exported in the shell always wins
+    and the root file wins over the backend file. Dependency-tolerant: a no-op
+    if ``python-dotenv`` is not installed or no ``.env`` exists, so the offline
+    fake path still runs when the env is supplied another way.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(os.path.join(_REPO_ROOT, ".env"), override=False)
+    load_dotenv(os.path.join(_REPO_ROOT, "backend", ".env"), override=False)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -141,7 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    # Load config first so a missing/invalid key fail-fasts with a safe message
+    # Load .env into the environment BEFORE config is read, so a .env-only
+    # FIREBASE_PROJECT_ID (and the Firebase/Gemini keys) are visible to
+    # load_config() and to ApplicationDefault() downstream.
+    _load_env()
+
+    # Load config so a missing/invalid key fail-fasts with a safe message
     # before any Firebase import or access (Requirement 1.7).
     try:
         config = load_config()
