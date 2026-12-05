@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { valueMillis, formatClock } from '../lib/time'
+import { roadDisplayName } from '../lib/display'
 
 // Wait time (minutes) from created_at to dispatched_at, or "not dispatched".
 function waitMinutes(c) {
@@ -56,7 +57,7 @@ function AfterAction({ cases = [], roadDocs = [] }) {
         const names = {}
         for (const f of geo.features) {
           const rid = f?.properties?.road_id
-          if (rid) names[rid] = f.properties.name ?? rid
+          if (rid) names[rid] = roadDisplayName(f.properties.name)
         }
         setRoadNames(names)
       })
@@ -104,7 +105,9 @@ function AfterAction({ cases = [], roadDocs = [] }) {
             <ul className="mt-2 flex flex-col gap-1 text-base">
               {closedRoads.map((r) => (
                 <li key={r.id} className="flex justify-between gap-4">
-                  <span className="text-gray-800">{roadNames[r.id] ?? r.id}</span>
+                  <span className="text-gray-800">
+                    {roadNames[r.id] ?? roadDisplayName(null)}
+                  </span>
                   <span className="text-sm text-gray-500">
                     {formatClock(r.updated_at) || '—'}
                   </span>

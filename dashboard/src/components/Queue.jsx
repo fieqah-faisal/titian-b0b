@@ -123,7 +123,13 @@ function CaseCard({ case: c, selected, onSelect }) {
   )
 }
 
-function Queue({ cases = [], messages = [], selectedCaseId = null, onSelectCase }) {
+function Queue({
+  cases = [],
+  messages = [],
+  selectedCaseId = null,
+  onSelectCase,
+  loading = false,
+}) {
   const waiting = messages.filter((m) => m.status === 'waiting').length
   const ordered = [...cases].sort(byNewest)
 
@@ -137,7 +143,9 @@ function Queue({ cases = [], messages = [], selectedCaseId = null, onSelectCase 
         </span>
       </div>
 
-      {ordered.length === 0 ? (
+      {loading && ordered.length === 0 ? (
+        <p className="mt-2 text-base text-gray-500">Loading cases…</p>
+      ) : ordered.length === 0 ? (
         <p className="mt-2 text-base text-gray-500">No active cases.</p>
       ) : (
         <ul className="mt-3 flex flex-col gap-2">

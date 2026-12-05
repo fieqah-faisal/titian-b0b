@@ -21,6 +21,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+import { COLORS, roadDisplayName } from '../lib/display'
 
 // First 40 chars of a case summary, for log lines.
 const shortSummary = (s) => (s ?? '').slice(0, 40)
@@ -28,8 +29,7 @@ const shortSummary = (s) => (s ?? '').slice(0, 40)
 // Invisible fat stroke drawn on top of the roads so they're easy to click.
 const ROAD_HIT_STYLE = { weight: 14, opacity: 0 }
 
-const roadName = (feature) =>
-  feature?.properties?.name ?? feature?.properties?.road_id ?? 'road'
+const roadName = (feature) => roadDisplayName(feature?.properties?.name)
 
 // Taman Sri Muda, Shah Alam — fallback centre when roads.geojson is absent.
 const FALLBACK_CENTER = [3.0485, 101.5345]
@@ -76,9 +76,31 @@ function geoJsonCenter(geo) {
   return [sumLat / n, sumLon / n]
 }
 
+// All [lat, lon] points of a GeoJSON object (flattened), for fitBounds.
+function geoJsonLatLngs(geo) {
+  if (!geo) return []
+  const pts = []
+  const walk = (coords) => {
+    if (!Array.isArray(coords)) return
+    if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+      pts.push([coords[1], coords[0]]) // [lat, lon]
+      return
+    }
+    for (const c of coords) walk(c)
+  }
+  const features =
+    geo.type === 'FeatureCollection'
+      ? geo.features
+      : geo.type === 'Feature'
+        ? [geo]
+        : []
+  for (const f of features) walk(f?.geometry?.coordinates)
+  return pts
+}
+
 // Route line styling. Blue, weight 6 — together with closed roads these are the
 // most visible things on the map. Solid for vehicles, dotted for boats.
-export const ROUTE_STYLE = { color: '#2563eb', weight: 6, opacity: 1, interactive: false }
+export const ROUTE_STYLE = { color: COLORS.route, weight: 6, opacity: 1, interactive: false }
 const BOAT_DASH = '2 10' // dotted
 // A just-superseded path lingers faded + dashed for this long, then vanishes.
 const FADE_MS = 3000
@@ -96,7 +118,7 @@ function currentPlanStyle(responder) {
 }
 
 const FADED_PLAN_STYLE = {
-  color: '#2563eb',
+  color: COLORS.route,
   weight: 4,
   opacity: 0.35,
   dashArray: '8 8',
@@ -112,13 +134,13 @@ function roadStyle(roadStatuses) {
     const status = roadStatuses[feature?.properties?.road_id]
     if (status === 'closed') {
       // Loudest road: thick, red, fully opaque.
-      return { color: '#dc2626', weight: 6, opacity: 1 }
+      return { color: COLORS.closed, weight: 6, opacity: 1 }
     }
     if (status === 'unverified') {
-      return { color: '#6b7280', weight: 3, opacity: 1, dashArray: '6 6' }
+      return { color: COLORS.unverified, weight: 3, opacity: 1, dashArray: '6 6' }
     }
     // no document / verified_open — quiet, but still lighter than closed/route.
-    return { color: '#15803d', weight: 3, opacity: 0.6 }
+    return { color: COLORS.open, weight: 3, opacity: 0.6 }
   }
 }
 
@@ -221,6 +243,23 @@ function PlanLayer({ selectedCase }) {
       )}
     </>
   )
+}
+
+// On first load, fit the map to the flood area if present, else to the roads.
+// Runs once, after the data arrives.
+function FitOnLoad({ floodGeo, roadsGeo }) {
+  const map = useMap()
+  const doneRef = useRef(false)
+  useEffect(() => {
+    if (doneRef.current) return
+    const source = floodGeo ?? roadsGeo
+    if (!source) return
+    const pts = geoJsonLatLngs(source)
+    if (pts.length === 0) return
+    doneRef.current = true
+    map.fitBounds(L.latLngBounds(pts), { padding: [40, 40] })
+  }, [map, floodGeo, roadsGeo])
+  return null
 }
 
 // While "set location" mode is on, a map click (anywhere not on a candidate)
@@ -332,9 +371,14 @@ function MapView({
   // Bind a click on each hit-layer feature to open the road popup.
   const onEachRoadHit = (feature, layer) => {
     layer.on('click', (e) => {
+      const rawName =
+        typeof feature?.properties?.name === 'string'
+          ? feature.properties.name.trim()
+          : ''
       setActiveRoad({
         road_id: feature?.properties?.road_id ?? null,
-        name: roadName(feature),
+        name: roadName(feature), // display name ("Unnamed road" if blank)
+        rawName, // '' when the road has no name
         position: [e.latlng.lat, e.latlng.lng],
       })
     })
@@ -343,10 +387,15 @@ function MapView({
   // Close or reopen the active road: write the road doc and a log entry.
   const toggleRoad = async () => {
     if (!db || !activeRoad?.road_id || busy) return
-    const { road_id, name } = activeRoad
+    const { road_id, rawName } = activeRoad
     const currentlyClosed = roads[road_id] === 'closed'
     const nextStatus = currentlyClosed ? 'verified_open' : 'closed'
     const verb = currentlyClosed ? 'reopened' : 'closed'
+    // Named -> "Road <name> closed"; unnamed -> "Unnamed road closed".
+    // Either way the summary never contains a raw id.
+    const summary = rawName
+      ? `Road ${rawName} ${verb}`
+      : `Unnamed road ${verb}`
 
     setBusy(true)
     try {
@@ -360,7 +409,7 @@ function MapView({
         case_id: null,
         actor: 'judge',
         tool: 'close_road',
-        summary: `Road ${name} ${verb}`,
+        summary,
       })
       setActiveRoad(null)
     } catch {
@@ -575,6 +624,7 @@ function MapView({
           onCancel={() => onLocationModeDone?.()}
         />
 
+        <FitOnLoad floodGeo={floodGeo} roadsGeo={roadsGeo} />
         <FlyToSelected selectedCase={selectedCase} />
       </MapContainer>
     </div>

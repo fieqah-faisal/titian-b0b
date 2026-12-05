@@ -13,7 +13,8 @@ import { byNewest } from './lib/time'
 const PASTE_SELECT_WINDOW_MS = 30_000
 
 function App() {
-  const { cases, log, messages, roads, roadDocs, usingMock } = useLiveData()
+  const { cases, log, messages, roads, roadDocs, usingMock, loading } =
+    useLiveData()
   const [selectedCaseId, setSelectedCaseId] = useState(null)
   // "Set location" mode: while on, map clicks set the selected case's location.
   const [settingLocation, setSettingLocation] = useState(false)
@@ -122,6 +123,7 @@ function App() {
               messages={messages}
               selectedCaseId={selectedCaseId}
               onSelectCase={setSelectedCaseId}
+              loading={loading}
             />
           </aside>
 
@@ -146,7 +148,7 @@ function App() {
               settingLocation={settingLocation}
               onToggleSetLocation={() => setSettingLocation((v) => !v)}
             />
-            <TracePanel log={log} />
+            <TracePanel log={log} loading={loading} />
           </aside>
         </div>
       )}
