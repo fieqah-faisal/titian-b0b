@@ -1,6 +1,30 @@
-import { useEffect, useMemo, useState } from 'react'
-import { MapContainer, TileLayer, GeoJSON, Marker, Circle, useMap } from 'react-leaflet'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  MapContainer,
+  TileLayer,
+  GeoJSON,
+  Marker,
+  Circle,
+  Polyline,
+  Tooltip,
+  Popup,
+  useMap,
+} from 'react-leaflet'
 import L from 'leaflet'
+import {
+  addDoc,
+  collection,
+  doc,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore'
+import { db } from '../firebase'
+
+// Invisible fat stroke drawn on top of the roads so they're easy to click.
+const ROAD_HIT_STYLE = { weight: 14, opacity: 0 }
+
+const roadName = (feature) =>
+  feature?.properties?.name ?? feature?.properties?.road_id ?? 'road'
 
 // Taman Sri Muda, Shah Alam — fallback centre when roads.geojson is absent.
 const FALLBACK_CENTER = [3.0485, 101.5345]
@@ -47,9 +71,31 @@ function geoJsonCenter(geo) {
   return [sumLat / n, sumLon / n]
 }
 
-// Route line styling (used later when plan paths are drawn). Blue, weight 6 —
-// together with closed roads these are the most visible things on the map.
+// Route line styling. Blue, weight 6 — together with closed roads these are the
+// most visible things on the map. Solid for vehicles, dotted for boats.
 export const ROUTE_STYLE = { color: '#2563eb', weight: 6, opacity: 1 }
+const BOAT_DASH = '2 10' // dotted
+// A just-superseded path lingers faded + dashed for this long, then vanishes.
+const FADE_MS = 3000
+
+function pathToLatLngs(path) {
+  return (path ?? [])
+    .filter((p) => typeof p?.lat === 'number' && typeof p?.lon === 'number')
+    .map((p) => [p.lat, p.lon])
+}
+
+function currentPlanStyle(responder) {
+  return responder === 'boat'
+    ? { ...ROUTE_STYLE, dashArray: BOAT_DASH }
+    : { ...ROUTE_STYLE }
+}
+
+const FADED_PLAN_STYLE = {
+  color: '#2563eb',
+  weight: 4,
+  opacity: 0.35,
+  dashArray: '8 8',
+}
 
 // Road styling driven by the Firestore road statuses. A road_id with no entry
 // is treated as verified open, per the data contract. Visual hierarchy:
@@ -94,11 +140,104 @@ function emojiIcon(emoji, bg) {
 const truckIcon = emojiIcon('🚚', '#f59e0b')
 const boatIcon = emojiIcon('🛟', '#0ea5e9')
 
-// Imperative flyTo whenever the selected case (with a location) changes.
+// A "?" marker with the people count, placed at a candidate circle's centre.
+function candidateIcon(peopleLabel) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="display:flex;align-items:center;justify-content:center;gap:1px;width:28px;height:28px;border-radius:9999px;background:#fff;color:#b45309;font-weight:700;font-size:12px;border:2px dashed #d97706;">?${peopleLabel}</div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  })
+}
+
+// Marker for a plan's from_point (the responder's start).
+const fromPointIcon = emojiIcon('📍', '#2563eb')
+
+// Draws the selected case's current plan path, and keeps the just-superseded
+// path as a faded dashed line for FADE_MS when current_plan_id changes on the
+// SAME case (a re-plan). Switching to a different case does not leave a ghost.
+function PlanLayer({ selectedCase }) {
+  const plan = selectedCase?.current_plan ?? null
+  const caseId = selectedCase?.id ?? null
+  const planId = plan?.id ?? null
+
+  // Remember what we last drew so we can fade it out on the next change.
+  const lastRef = useRef({ caseId: null, planId: null, latlngs: [] })
+  const [fading, setFading] = useState(null) // { latlngs } or null
+  const timerRef = useRef(null)
+
+  useEffect(() => {
+    const prev = lastRef.current
+    const latlngs = pathToLatLngs(plan?.path)
+
+    // A re-plan: same case, different plan id, and we had a path before.
+    const isReplan =
+      prev.caseId === caseId &&
+      prev.planId !== null &&
+      planId !== prev.planId &&
+      prev.latlngs.length > 0
+
+    if (isReplan) {
+      setFading({ latlngs: prev.latlngs })
+      if (timerRef.current) clearTimeout(timerRef.current)
+      timerRef.current = setTimeout(() => setFading(null), FADE_MS)
+    } else {
+      // Case switch or first render: no ghost line.
+      setFading(null)
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
+
+    lastRef.current = { caseId, planId, latlngs }
+  }, [caseId, planId, plan])
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    },
+    [],
+  )
+
+  const latlngs = pathToLatLngs(plan?.path)
+  const from = plan?.from_point
+
+  return (
+    <>
+      {fading && fading.latlngs.length > 1 && (
+        <Polyline positions={fading.latlngs} pathOptions={FADED_PLAN_STYLE} />
+      )}
+      {latlngs.length > 1 && (
+        <Polyline positions={latlngs} pathOptions={currentPlanStyle(plan.responder)} />
+      )}
+      {from && typeof from.lat === 'number' && typeof from.lon === 'number' && (
+        <Marker position={[from.lat, from.lon]} icon={fromPointIcon}>
+          <Tooltip>{from.name ?? 'Start'}</Tooltip>
+        </Marker>
+      )}
+    </>
+  )
+}
+
+// Imperative camera move when the selected case changes:
+//   - uncertain case -> fit the bounds of all its candidate circles
+//   - otherwise       -> flyTo its confirmed/located point
 function FlyToSelected({ selectedCase }) {
   const map = useMap()
   useEffect(() => {
-    const loc = selectedCase?.location
+    if (!selectedCase) return
+
+    if (selectedCase.location_status === 'uncertain') {
+      const pts = (selectedCase.candidates ?? [])
+        .filter((c) => typeof c.lat === 'number' && typeof c.lon === 'number')
+        .map((c) => [c.lat, c.lon])
+      if (pts.length > 0) {
+        const bounds = L.latLngBounds(pts)
+        // Pad so the ~120m candidate circles aren't clipped at the edges.
+        map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 17, duration: 0.8 })
+      }
+      return
+    }
+
+    const loc = selectedCase.location
     if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
       map.flyTo([loc.lat, loc.lon], Math.max(map.getZoom(), 16), {
         duration: 0.8,
@@ -112,6 +251,9 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
   const [roadsGeo, setRoadsGeo] = useState(null)
   const [floodGeo, setFloodGeo] = useState(null)
   const [points, setPoints] = useState(null)
+  // The road whose popup is open: { road_id, name, position: [lat, lon] }.
+  const [activeRoad, setActiveRoad] = useState(null)
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -153,6 +295,49 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
     (c) => c.location && typeof c.location.lat === 'number' && typeof c.location.lon === 'number',
   )
 
+  // Bind a click on each hit-layer feature to open the road popup.
+  const onEachRoadHit = (feature, layer) => {
+    layer.on('click', (e) => {
+      setActiveRoad({
+        road_id: feature?.properties?.road_id ?? null,
+        name: roadName(feature),
+        position: [e.latlng.lat, e.latlng.lng],
+      })
+    })
+  }
+
+  // Close or reopen the active road: write the road doc and a log entry.
+  const toggleRoad = async () => {
+    if (!db || !activeRoad?.road_id || busy) return
+    const { road_id, name } = activeRoad
+    const currentlyClosed = roads[road_id] === 'closed'
+    const nextStatus = currentlyClosed ? 'verified_open' : 'closed'
+    const verb = currentlyClosed ? 'reopened' : 'closed'
+
+    setBusy(true)
+    try {
+      await setDoc(doc(db, 'roads', road_id), {
+        status: nextStatus,
+        set_by: 'judge',
+        updated_at: serverTimestamp(),
+      })
+      await addDoc(collection(db, 'log'), {
+        time: serverTimestamp(),
+        case_id: null,
+        actor: 'judge',
+        tool: 'close_road',
+        summary: `Road ${name} ${verb}`,
+      })
+      setActiveRoad(null)
+    } catch {
+      // Leave the popup open so the user can retry.
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const activeClosed = activeRoad ? roads[activeRoad.road_id] === 'closed' : false
+
   return (
     <div className="h-full w-full overflow-hidden rounded-lg border border-gray-300">
       <MapContainer
@@ -179,6 +364,16 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
           <GeoJSON key={roadsKey} data={roadsGeo} style={roadStyle(roads)} />
         )}
 
+        {/* Invisible fat hit layer on top so roads are easy to click */}
+        {roadsGeo && db && (
+          <GeoJSON
+            key="roads-hit"
+            data={roadsGeo}
+            style={ROAD_HIT_STYLE}
+            onEachFeature={onEachRoadHit}
+          />
+        )}
+
         {/* Staging points as truck icons */}
         {staging.map((pt, i) => (
           <Marker key={`staging-${i}`} position={[pt.lat, pt.lon]} icon={truckIcon} />
@@ -198,21 +393,66 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
           />
         ))}
 
-        {/* Uncertain cases: dashed circle around each candidate */}
+        {/* Uncertain cases: dashed circle + "?" marker around each candidate.
+            The selected case's circles are thicker and fully opaque; other
+            cases' circles are fainter. */}
         {cases
           .filter((c) => c.location_status === 'uncertain')
-          .flatMap((c) =>
-            (c.candidates ?? [])
+          .flatMap((c) => {
+            const isSelected = c.id === selectedCase?.id
+            const circleStyle = isSelected
+              ? { color: '#dc2626', weight: 3, opacity: 1, dashArray: '6 6', fillOpacity: 0.12 }
+              : { color: '#dc2626', weight: 1, opacity: 0.4, dashArray: '6 6', fillOpacity: 0.04 }
+            const peopleLabel = c.people != null ? String(c.people) : ''
+            return (c.candidates ?? [])
               .filter((cand) => typeof cand.lat === 'number' && typeof cand.lon === 'number')
-              .map((cand, i) => (
+              .flatMap((cand, i) => [
                 <Circle
-                  key={`${c.id}-cand-${i}`}
+                  key={`${c.id}-cand-${i}-ring`}
                   center={[cand.lat, cand.lon]}
                   radius={120}
-                  pathOptions={{ color: '#dc2626', weight: 2, dashArray: '6 6', fillOpacity: 0.05 }}
-                />
-              )),
-          )}
+                  pathOptions={circleStyle}
+                />,
+                <Marker
+                  key={`${c.id}-cand-${i}-mark`}
+                  position={[cand.lat, cand.lon]}
+                  icon={candidateIcon(peopleLabel)}
+                  opacity={isSelected ? 1 : 0.5}
+                >
+                  <Tooltip>Possible location</Tooltip>
+                </Marker>,
+              ])
+          })}
+
+        {/* Road action popup */}
+        {activeRoad && (
+          <Popup
+            position={activeRoad.position}
+            eventHandlers={{ remove: () => setActiveRoad(null) }}
+          >
+            <div className="flex flex-col gap-2">
+              <p className="text-base font-semibold text-gray-800">
+                {activeRoad.name}
+              </p>
+              <p className="text-sm text-gray-500">
+                {activeClosed ? 'Currently closed' : 'Currently open'}
+              </p>
+              <button
+                type="button"
+                onClick={toggleRoad}
+                disabled={busy}
+                className={`rounded px-3 py-1.5 text-base font-medium text-white disabled:opacity-60 ${
+                  activeClosed ? 'bg-green-600' : 'bg-red-600'
+                }`}
+              >
+                {busy ? 'Saving…' : activeClosed ? 'Reopen' : 'Close this road'}
+              </button>
+            </div>
+          </Popup>
+        )}
+
+        {/* Selected case's current plan path + from_point */}
+        <PlanLayer selectedCase={selectedCase} />
 
         <FlyToSelected selectedCase={selectedCase} />
       </MapContainer>
