@@ -109,7 +109,7 @@ export const mockPlans = [
       { lat: 3.0531, lon: 101.5377 },
       { lat: 3.0503, lon: 101.5352 },
     ],
-    road_ids: ['101_102', '102_103'],
+    road_ids: ['33345429_1945764100', '33350295_33350313'],
     eta_min: 12,
     what_changed: '',
     reason: 'Shortest drivable route from the nearest staging point.',
@@ -127,11 +127,12 @@ export const mockPlans = [
       { lat: 3.0458, lon: 101.5327 },
       { lat: 3.0503, lon: 101.5352 },
     ],
-    road_ids: ['201_202', '202_203'],
+    road_ids: ['33350351_1945764049', '33350352_33498761'],
     eta_min: 17,
-    what_changed: 'Re-routed from Staging B after the Jalan Anggerik bridge closed.',
-    reason: 'Road 102_103 is closed; Staging B has a clear approach via the south.',
-    field_check_road_ids: ['202_203'],
+    what_changed: 'Re-routed from Staging B after the Persiaran Budiman bridge closed.',
+    reason:
+      'Road 271724416_271724499 (Persiaran Budiman bridge) is closed; Staging B has a clear approach via Persiaran Sultan.',
+    field_check_road_ids: ['33350352_33498761'],
     created_at: t('2026-12-05T14:24:00'),
   },
 ]
@@ -159,7 +160,7 @@ export const mockLog = [
     case_id: null,
     actor: 'coordinator',
     tool: 'close_road',
-    summary: 'Closed road 102_103 (Jalan Anggerik bridge) after field report.',
+    summary: 'Closed road 271724416_271724499 (Persiaran Budiman bridge) after field report.',
   },
   {
     id: 'log-4',
@@ -195,13 +196,13 @@ export const mockMessages = [
 // non-default states are listed here.
 export const mockRoads = [
   {
-    id: '102_103',
+    id: '271724416_271724499',
     status: 'closed',
     set_by: 'coordinator',
     updated_at: t('2026-12-05T14:22:00'),
   },
   {
-    id: '202_203',
+    id: '33350352_33498761',
     status: 'unverified',
     set_by: 'field',
     updated_at: t('2026-12-05T14:23:00'),

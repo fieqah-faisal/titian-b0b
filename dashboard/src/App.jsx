@@ -5,6 +5,7 @@ import Queue from './components/Queue'
 import MapView from './components/MapView'
 import PlanPanel from './components/PlanPanel'
 import TracePanel from './components/TracePanel'
+import AfterAction from './components/AfterAction'
 import { useLiveData } from './hooks/useLiveData'
 import { byNewest } from './lib/time'
 
@@ -12,10 +13,12 @@ import { byNewest } from './lib/time'
 const PASTE_SELECT_WINDOW_MS = 30_000
 
 function App() {
-  const { cases, log, messages, roads, usingMock } = useLiveData()
+  const { cases, log, messages, roads, roadDocs, usingMock } = useLiveData()
   const [selectedCaseId, setSelectedCaseId] = useState(null)
   // "Set location" mode: while on, map clicks set the selected case's location.
   const [settingLocation, setSettingLocation] = useState(false)
+  // Top-bar view toggle: live operations vs after-action review.
+  const [view, setView] = useState('live') // 'live' | 'after-action'
 
   // Timestamp (ms) of the most recent paste submission, or 0 if none.
   const lastPasteAtRef = useRef(0)
@@ -80,46 +83,73 @@ function App() {
     setSettingLocation(false)
   }, [selectedCaseId])
 
+  const viewToggle = (
+    <div className="flex flex-shrink-0 items-center gap-1 border-b border-gray-300 bg-white px-4 py-1.5">
+      {['live', 'after-action'].map((v) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => setView(v)}
+          aria-pressed={view === v}
+          className={`rounded px-3 py-1 text-sm font-medium ${
+            view === v
+              ? 'bg-blue-600 text-white'
+              : 'text-gray-600 hover:bg-gray-100'
+          }`}
+        >
+          {v === 'live' ? 'Live' : 'After-action'}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50 text-base text-gray-900">
+      {viewToggle}
       <WarningBar />
 
-      <div className="flex min-h-0 flex-1">
-        {/* Left column */}
-        <aside className="flex w-80 flex-shrink-0 flex-col gap-4 overflow-y-auto border-r border-gray-300 p-4">
-          <PasteBox usingMock={usingMock} onPasteSubmitted={handlePasteSubmitted} />
-          <Queue
-            cases={cases}
-            messages={messages}
-            selectedCaseId={selectedCaseId}
-            onSelectCase={setSelectedCaseId}
-          />
-        </aside>
+      {view === 'after-action' ? (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <AfterAction cases={cases} roadDocs={roadDocs} />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          {/* Left column */}
+          <aside className="flex w-80 flex-shrink-0 flex-col gap-4 overflow-y-auto border-r border-gray-300 p-4">
+            <PasteBox usingMock={usingMock} onPasteSubmitted={handlePasteSubmitted} />
+            <Queue
+              cases={cases}
+              messages={messages}
+              selectedCaseId={selectedCaseId}
+              onSelectCase={setSelectedCaseId}
+            />
+          </aside>
 
-        {/* Centre */}
-        <main className="min-w-0 flex-1 p-4">
-          <MapView
-            cases={cases}
-            roads={roads}
-            selectedCase={selectedCase}
-            usingMock={usingMock}
-            settingLocation={settingLocation}
-            onLocationModeDone={() => setSettingLocation(false)}
-          />
-        </main>
+          {/* Centre */}
+          <main className="min-w-0 flex-1 p-4">
+            <MapView
+              cases={cases}
+              roads={roads}
+              selectedCase={selectedCase}
+              usingMock={usingMock}
+              settingLocation={settingLocation}
+              onLocationModeDone={() => setSettingLocation(false)}
+            />
+          </main>
 
-        {/* Right column */}
-        <aside className="flex w-[340px] flex-shrink-0 flex-col gap-4 overflow-y-auto border-l border-gray-300 p-4">
-          <PlanPanel
-            selectedCase={selectedCase}
-            messages={messages}
-            usingMock={usingMock}
-            settingLocation={settingLocation}
-            onToggleSetLocation={() => setSettingLocation((v) => !v)}
-          />
-          <TracePanel log={log} />
-        </aside>
-      </div>
+          {/* Right column */}
+          <aside className="flex w-[340px] flex-shrink-0 flex-col gap-4 overflow-y-auto border-l border-gray-300 p-4">
+            <PlanPanel
+              selectedCase={selectedCase}
+              messages={messages}
+              usingMock={usingMock}
+              settingLocation={settingLocation}
+              onToggleSetLocation={() => setSettingLocation((v) => !v)}
+            />
+            <TracePanel log={log} />
+          </aside>
+        </div>
+      )}
     </div>
   )
 }
