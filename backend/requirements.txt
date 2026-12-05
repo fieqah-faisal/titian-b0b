@@ -1,0 +1,6 @@
+osmnx
+networkx
+shapely
+google-genai
+firebase-admin
+python-dotenv
