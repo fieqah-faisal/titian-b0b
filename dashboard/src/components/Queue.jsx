@@ -64,7 +64,14 @@ function Queue({ cases = [], messages = [], selectedCaseId = null, onSelectCase 
                   )}
 
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-                    <span>{c.location_status}</span>
+                    {c.location_status === 'uncertain' ? (
+                      <span className="text-amber-700">
+                        Location unconfirmed: {c.candidates?.length ?? 0} possible
+                        spot{(c.candidates?.length ?? 0) === 1 ? '' : 's'}
+                      </span>
+                    ) : (
+                      <span>{c.location_status}</span>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span>{c.status}</span>
                   </div>

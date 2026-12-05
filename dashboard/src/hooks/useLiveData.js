@@ -23,6 +23,25 @@ function roadsToMap(roads) {
   return map
 }
 
+// Milliseconds for a log entry's `time`. Supports Date (mock), Firestore
+// Timestamp (toMillis), and a null/unresolved serverTimestamp (treated as now
+// so a just-written entry sorts to the top until the server value arrives).
+function logMillis(entry) {
+  const t = entry?.time
+  if (!t) return Date.now()
+  if (typeof t.toMillis === 'function') return t.toMillis()
+  if (t instanceof Date) return t.getTime()
+  const parsed = new Date(t).getTime()
+  return Number.isNaN(parsed) ? Date.now() : parsed
+}
+
+// Merge two log arrays, newest first, de-duplicated by id, capped at 20.
+function mergeLog(a, b) {
+  const byId = new Map()
+  for (const e of [...a, ...b]) byId.set(e.id, e)
+  return [...byId.values()].sort((x, y) => logMillis(y) - logMillis(x)).slice(0, 20)
+}
+
 // Given all plans and the cases, attach the current and previous plan version
 // to each case. Plans are sorted by version in the browser (no Firestore index
 // needed). current = the plan whose id is case.current_plan_id; previous = the
@@ -47,11 +66,15 @@ function attachPlans(cases, plans) {
   })
 }
 
+// Mock log, newest first. Kept separately so mock mode can merge live log
+// entries (e.g. road taps) on top of it.
+const MOCK_LOG = [...mockLog].sort((a, b) => logMillis(b) - logMillis(a))
+
 const MOCK_SNAPSHOT = {
   loading: false,
   usingMock: true,
   cases: attachPlans(mockCases, mockPlans),
-  log: [...mockLog].sort((a, b) => b.time - a.time).slice(0, 20),
+  log: MOCK_LOG.slice(0, 20),
   messages: mockMessages,
   roads: roadsToMap(mockRoads),
 }
@@ -76,66 +99,80 @@ export function useLiveData() {
   )
 
   useEffect(() => {
-    if (useMock || !db) return undefined
-
-    // Raw snapshot holders; recombined whenever any of them updates.
-    let rawCases = []
-    let rawPlans = []
+    // Nothing to subscribe to without a Firestore connection.
+    if (!db) return undefined
 
     const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-
-    const recombine = () => {
-      setData((prev) => ({
-        ...prev,
-        loading: false,
-        cases: attachPlans(rawCases, rawPlans),
-      }))
-    }
-
     const unsubscribers = []
 
-    // cases where merged_into == null
-    unsubscribers.push(
-      onSnapshot(
-        query(collection(db, 'cases'), where('merged_into', '==', null)),
-        (snap) => {
-          rawCases = docs(snap)
-          recombine()
-        },
-      ),
-    )
-
-    // plans: listen to all, group + sort by version in the browser so no
-    // composite index is required.
-    unsubscribers.push(
-      onSnapshot(collection(db, 'plans'), (snap) => {
-        rawPlans = docs(snap)
-        recombine()
-      }),
-    )
-
-    // log ordered by time descending, newest 20
-    unsubscribers.push(
-      onSnapshot(
-        query(collection(db, 'log'), orderBy('time', 'desc'), limit(20)),
-        (snap) => setData((prev) => ({ ...prev, log: docs(snap) })),
-      ),
-    )
-
-    // messages where status == "waiting"
-    unsubscribers.push(
-      onSnapshot(
-        query(collection(db, 'messages'), where('status', '==', 'waiting')),
-        (snap) => setData((prev) => ({ ...prev, messages: docs(snap) })),
-      ),
-    )
-
-    // all roads -> map of road_id -> status
+    // Roads are real entities, so we always read them live from Firestore —
+    // even in mock mode, where everything else comes from mock data.
     unsubscribers.push(
       onSnapshot(collection(db, 'roads'), (snap) =>
         setData((prev) => ({ ...prev, roads: roadsToMap(docs(snap)) })),
       ),
     )
+
+    if (useMock) {
+      // Cases/plans/messages stay from the mock snapshot. The log, however,
+      // merges live entries (e.g. road taps) on top of the mock log so they
+      // show up immediately.
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'log'), orderBy('time', 'desc'), limit(20)),
+          (snap) =>
+            setData((prev) => ({ ...prev, log: mergeLog(MOCK_LOG, docs(snap)) })),
+        ),
+      )
+    } else {
+      // Raw snapshot holders; recombined whenever either updates.
+      let rawCases = []
+      let rawPlans = []
+
+      const recombine = () => {
+        setData((prev) => ({
+          ...prev,
+          loading: false,
+          cases: attachPlans(rawCases, rawPlans),
+        }))
+      }
+
+      // cases where merged_into == null
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'cases'), where('merged_into', '==', null)),
+          (snap) => {
+            rawCases = docs(snap)
+            recombine()
+          },
+        ),
+      )
+
+      // plans: listen to all, group + sort by version in the browser so no
+      // composite index is required.
+      unsubscribers.push(
+        onSnapshot(collection(db, 'plans'), (snap) => {
+          rawPlans = docs(snap)
+          recombine()
+        }),
+      )
+
+      // log ordered by time descending, newest 20
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'log'), orderBy('time', 'desc'), limit(20)),
+          (snap) => setData((prev) => ({ ...prev, log: docs(snap) })),
+        ),
+      )
+
+      // messages where status == "waiting"
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'messages'), where('status', '==', 'waiting')),
+          (snap) => setData((prev) => ({ ...prev, messages: docs(snap) })),
+        ),
+      )
+    }
 
     // Clean up every listener on unmount.
     return () => {
