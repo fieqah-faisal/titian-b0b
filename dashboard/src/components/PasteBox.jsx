@@ -1,4 +1,17 @@
-function PasteBox({ usingMock = false }) {
+import { useState } from 'react'
+
+function PasteBox({ usingMock = false, onPasteSubmitted }) {
+  const [text, setText] = useState('')
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (!text.trim()) return
+    // The real write to Firestore reports/ comes later. For now this marks the
+    // paste moment so App can auto-select a case that appears within 30s.
+    onPasteSubmitted?.()
+    setText('')
+  }
+
   return (
     <section className="rounded-lg border border-gray-300 bg-white p-4">
       <div className="flex items-center justify-between">
@@ -9,9 +22,23 @@ function PasteBox({ usingMock = false }) {
           </span>
         )}
       </div>
-      <p className="mt-2 text-base text-gray-500">
-        PasteBox placeholder — paste WhatsApp text or a screenshot here.
-      </p>
+
+      <form onSubmit={handleSubmit} className="mt-2 flex flex-col gap-2">
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={3}
+          placeholder="Paste WhatsApp text here…"
+          className="w-full resize-y rounded border border-gray-300 p-2 text-base"
+        />
+        <button
+          type="submit"
+          disabled={!text.trim()}
+          className="self-start rounded bg-blue-600 px-3 py-1.5 text-base font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
+        >
+          Submit report
+        </button>
+      </form>
     </section>
   )
 }
