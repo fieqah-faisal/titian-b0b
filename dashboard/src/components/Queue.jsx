@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { byNewest } from '../lib/time'
 import { isCandidateMode } from '../lib/display'
 
+// Terminal (resolved) statuses per the data contract.
+const RESOLVED_STATUSES = new Set(['rescued', 'handed_to_999', 'closed'])
+export const isResolved = (c) => RESOLVED_STATUSES.has(c?.status)
+
 // Trust badge tier from a case's trust object. trust.score is a 0–1 float
 // (per the data contract): >= 0.6 trusted, 0.3–0.6 verify by call, < 0.3 held.
 // A missing trust field, a null score, or no signals all count as "not scored"
@@ -170,8 +174,22 @@ function Queue({
   onSelectCase,
   loading = false,
 }) {
+  const [showResolved, setShowResolved] = useState(false)
+
   const waiting = messages.filter((m) => m.status === 'waiting').length
   const ordered = [...cases].sort(byNewest)
+  const active = ordered.filter((c) => !isResolved(c))
+  const resolved = ordered.filter((c) => isResolved(c))
+
+  const renderCard = (c) => (
+    <li key={c.id}>
+      <CaseCard
+        case={c}
+        selected={c.id === selectedCaseId}
+        onSelect={onSelectCase}
+      />
+    </li>
+  )
 
   return (
     <section className="tt-card flex min-h-0 flex-1 flex-col p-4">
@@ -181,7 +199,7 @@ function Queue({
         </h2>
         <div className="flex items-center gap-1.5">
           <span className="tt-chip bg-slate-100 text-slate-600">
-            {cases.length}
+            {active.length} active
           </span>
           {waiting > 0 && (
             <span className="tt-chip bg-blue-100 text-blue-700">
@@ -204,17 +222,35 @@ function Queue({
           <p className="tt-meta">New reports will appear here.</p>
         </div>
       ) : (
-        <ul className="mt-3 flex flex-col gap-2.5">
-          {ordered.map((c) => (
-            <li key={c.id}>
-              <CaseCard
-                case={c}
-                selected={c.id === selectedCaseId}
-                onSelect={onSelectCase}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          {active.length > 0 ? (
+            <ul className="mt-3 flex flex-col gap-2.5">{active.map(renderCard)}</ul>
+          ) : (
+            <p className="tt-meta mt-3">No active cases — all resolved. 🎉</p>
+          )}
+
+          {resolved.length > 0 && (
+            <div className="mt-3 border-t border-slate-200 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowResolved((v) => !v)}
+                aria-expanded={showResolved}
+                className="flex w-full items-center justify-between rounded-lg px-1 py-1 text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+              >
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true">✅</span>
+                  Resolved ({resolved.length})
+                </span>
+                <span aria-hidden="true">{showResolved ? '▾' : '▸'}</span>
+              </button>
+              {showResolved && (
+                <ul className="mt-2 flex flex-col gap-2.5 opacity-80">
+                  {resolved.map(renderCard)}
+                </ul>
+              )}
+            </div>
+          )}
+        </>
       )}
     </section>
   )

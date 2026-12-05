@@ -232,6 +232,30 @@ function PlanPanel({
     }
   }
 
+  // Resolve the case to a terminal status (rescued / handed_to_999 / closed).
+  const resolveCase = async (nextStatus, label) => {
+    if (busy) return
+    if (usingMock) {
+      setStatus({ type: 'mock', message: 'Mock mode: not saved' })
+      return
+    }
+    if (!canWrite) return
+    setBusy(true)
+    setStatus(null)
+    try {
+      await updateDoc(doc(db, 'cases', selectedCase.id), {
+        status: nextStatus,
+        updated_at: serverTimestamp(),
+      })
+      await logEntry('resolve', `Case marked ${label}.`)
+      setStatus({ type: 'ok', message: `Marked ${label}.` })
+    } catch {
+      setStatus({ type: 'error', message: 'Could not resolve. Try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // ---- render --------------------------------------------------------------
 
   // Shared feedback line (dispatch / note / firebase status).
@@ -418,6 +442,49 @@ function PlanPanel({
         )}
       </div>
       {body}
+
+      {selectedCase &&
+        !['rescued', 'handed_to_999', 'closed'].includes(selectedCase.status) && (
+          <div className="mt-4 border-t border-slate-200 pt-3">
+            <h3 className="tt-title flex items-center gap-2">
+              <span aria-hidden="true">🏁</span> Resolve case
+            </h3>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => resolveCase('rescued', 'rescued')}
+                disabled={(!canWrite && !usingMock) || busy}
+                className="tt-btn-success flex-1"
+              >
+                ✓ Rescued
+              </button>
+              <button
+                type="button"
+                onClick={() => resolveCase('handed_to_999', 'handed to 999')}
+                disabled={(!canWrite && !usingMock) || busy}
+                className="tt-btn-ghost flex-1"
+              >
+                ☎ 999
+              </button>
+              <button
+                type="button"
+                onClick={() => resolveCase('closed', 'closed')}
+                disabled={(!canWrite && !usingMock) || busy}
+                className="tt-btn-ghost flex-1"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+
+      {selectedCase &&
+        ['rescued', 'handed_to_999', 'closed'].includes(selectedCase.status) && (
+          <div className="mt-4 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800">
+            <span aria-hidden="true">✅</span>
+            Case resolved — {selectedCase.status.replace(/_/g, ' ')}
+          </div>
+        )}
 
       <MessagesSection
         selectedCase={selectedCase}
