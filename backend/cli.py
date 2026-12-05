@@ -77,6 +77,14 @@ def build_parser() -> argparse.ArgumentParser:
         "seed",
         help="Write fictional demo fixtures with stable ids for the dashboard.",
     )
+    sub.add_parser(
+        "plan",
+        help="Compute/refresh a route plan for every open, confirmed-location case.",
+    )
+    sub.add_parser(
+        "watch-roads",
+        help="Run the replan loop: watch roads/ and replan affected open cases.",
+    )
     return parser
 
 
@@ -162,6 +170,53 @@ def _cmd_seed(config: Any) -> int:
     return 0
 
 
+def _cmd_plan(config: Any) -> int:
+    """Compute/refresh a plan for every open, confirmed-location case."""
+    from backend.firebase_client import get_firestore_client
+    from backend.planner import _OPEN_STATUSES, write_plan_for_case
+
+    db = get_firestore_client(config)
+    planned = 0
+    skipped = 0
+    for case_doc in (
+        db.collection("cases").where("status", "in", list(_OPEN_STATUSES)).stream()
+    ):
+        plan_id = write_plan_for_case(
+            db,
+            case_doc.id,
+            what_changed="Initial plan computed.",
+            reason="Fastest usable-road route from the nearest staging point.",
+        )
+        if plan_id:
+            planned += 1
+            print(f"plan: case {case_doc.id} -> plan {plan_id}")
+        else:
+            skipped += 1
+    print(f"plan: done. {planned} planned, {skipped} skipped (unconfirmed/no route).")
+    return 0
+
+
+def _cmd_watch_roads(config: Any) -> int:
+    """Run the replan loop: watch roads/ and replan affected open cases."""
+    import time
+
+    from backend.firebase_client import get_firestore_client
+    from backend.planner import roads_listener
+
+    db = get_firestore_client(config)
+    print("watch-roads: starting replan loop. Watching roads/ for changes...")
+    print("watch-roads: press Ctrl+C to stop.")
+    watch = roads_listener(db, activate=True)
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print("\nwatch-roads: stopping.")
+        if watch is not None:
+            watch.unsubscribe()
+        return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments, load config (fail-fast), and dispatch the command."""
     argv = sys.argv[1:] if argv is None else argv
@@ -185,6 +240,10 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_process_pending(config)
     if args.command == "seed":
         return _cmd_seed(config)
+    if args.command == "plan":
+        return _cmd_plan(config)
+    if args.command == "watch-roads":
+        return _cmd_watch_roads(config)
 
     # argparse with required=True should prevent reaching here.
     parser.error(f"unknown command: {args.command!r}")
