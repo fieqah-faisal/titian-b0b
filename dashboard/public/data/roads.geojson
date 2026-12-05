@@ -1,0 +1,51 @@
+{
+  "type": "FeatureCollection",
+  "_demo": true,
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "road_id": "101_102", "name": "Jalan Sri Muda 1" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [101.5401, 3.0556],
+          [101.5377, 3.0531],
+          [101.5352, 3.0503]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "road_id": "102_103", "name": "Jalan Anggerik Bridge" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [101.5352, 3.0503],
+          [101.5361, 3.0472]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "road_id": "202_203", "name": "Jalan Sri Muda South" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [101.5327, 3.0458],
+          [101.5352, 3.0503]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "road_id": "201_202", "name": "Staging B Approach" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [101.5309, 3.0421],
+          [101.5327, 3.0458]
+        ]
+      }
+    }
+  ]
+}

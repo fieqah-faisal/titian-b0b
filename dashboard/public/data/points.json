@@ -1,0 +1,10 @@
+{
+  "_demo": true,
+  "staging": [
+    { "name": "Staging A", "lat": 3.0556, "lon": 101.5401 },
+    { "name": "Staging B", "lat": 3.0421, "lon": 101.5309 }
+  ],
+  "launch": [
+    { "name": "Launch North", "lat": 3.0512, "lon": 101.5368 }
+  ]
+}
