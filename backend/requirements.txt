@@ -1,6 +1,19 @@
-osmnx
-networkx
-shapely
-google-genai
-firebase-admin
-python-dotenv
+# Titian backend dependencies (Python 3.12+).
+#
+# --- Routing / geo stack (Person A, later checkpoints: locate + plan_route) ---
+osmnx                 # street graph + routing (from repo main; used by map/routing work)
+networkx              # graph algorithms for plan_route
+shapely               # geometry ops for flood area / locate
+#
+# --- Checkpoint 1 runtime (SOS -> case intake) ---
+firebase-admin        # Firebase Admin SDK: ADC init + Firestore client (R1.1, R1.5)
+google-genai          # Gemini structured-output extraction for the Real_Extractor (R1.1, R3.3)
+python-dotenv         # load backend/.env in local dev (from repo main)
+#
+# --- Tests (offline suite: unit + Hypothesis property tests) ---
+pytest                # test runner for the offline suite
+hypothesis            # property-based testing (>=100 iterations per property)
+#
+# NOTE: pydantic is intentionally NOT included. The cases/ contract is small and
+# fixed, validated with plain dataclasses/dicts per the AGENTS.md ask-before-adding
+# rule. Add it only if a later task justifies it.
