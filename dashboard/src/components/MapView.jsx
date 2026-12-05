@@ -73,7 +73,7 @@ function geoJsonCenter(geo) {
 
 // Route line styling. Blue, weight 6 — together with closed roads these are the
 // most visible things on the map. Solid for vehicles, dotted for boats.
-export const ROUTE_STYLE = { color: '#2563eb', weight: 6, opacity: 1 }
+export const ROUTE_STYLE = { color: '#2563eb', weight: 6, opacity: 1, interactive: false }
 const BOAT_DASH = '2 10' // dotted
 // A just-superseded path lingers faded + dashed for this long, then vanishes.
 const FADE_MS = 3000
@@ -95,6 +95,7 @@ const FADED_PLAN_STYLE = {
   weight: 4,
   opacity: 0.35,
   dashArray: '8 8',
+  interactive: false,
 }
 
 // Road styling driven by the Firestore road statuses. A road_id with no entry
@@ -351,27 +352,25 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        {/* Flood area (if present) */}
+        {/* Flood area (if present). Non-interactive so it never intercepts
+            clicks meant for the roads underneath / hit layer on top. */}
         {floodGeo && (
           <GeoJSON
             data={floodGeo}
-            style={{ color: '#2563eb', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.25 }}
+            interactive={false}
+            style={{
+              color: '#2563eb',
+              weight: 1,
+              fillColor: '#3b82f6',
+              fillOpacity: 0.25,
+              interactive: false,
+            }}
           />
         )}
 
         {/* Roads, styled from live statuses; keyed so it re-styles on change */}
         {roadsGeo && (
           <GeoJSON key={roadsKey} data={roadsGeo} style={roadStyle(roads)} />
-        )}
-
-        {/* Invisible fat hit layer on top so roads are easy to click */}
-        {roadsGeo && db && (
-          <GeoJSON
-            key="roads-hit"
-            data={roadsGeo}
-            style={ROAD_HIT_STYLE}
-            onEachFeature={onEachRoadHit}
-          />
         )}
 
         {/* Staging points as truck icons */}
@@ -453,6 +452,18 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
 
         {/* Selected case's current plan path + from_point */}
         <PlanLayer selectedCase={selectedCase} />
+
+        {/* Invisible fat hit layer, rendered last so it is the top-most
+            clickable layer — above the flood area and the route lines — making
+            roads easy to click. */}
+        {roadsGeo && db && (
+          <GeoJSON
+            key="roads-hit"
+            data={roadsGeo}
+            style={ROAD_HIT_STYLE}
+            onEachFeature={onEachRoadHit}
+          />
+        )}
 
         <FlyToSelected selectedCase={selectedCase} />
       </MapContainer>

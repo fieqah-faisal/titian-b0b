@@ -96,7 +96,7 @@ function App() {
 
         {/* Right column */}
         <aside className="flex w-[340px] flex-shrink-0 flex-col gap-4 overflow-y-auto border-l border-gray-300 p-4">
-          <PlanPanel selectedCase={selectedCase} />
+          <PlanPanel selectedCase={selectedCase} usingMock={usingMock} />
           <TracePanel log={log} />
         </aside>
       </div>

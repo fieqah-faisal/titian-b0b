@@ -76,66 +76,71 @@ export function useLiveData() {
   )
 
   useEffect(() => {
-    if (useMock || !db) return undefined
-
-    // Raw snapshot holders; recombined whenever any of them updates.
-    let rawCases = []
-    let rawPlans = []
+    // Nothing to subscribe to without a Firestore connection.
+    if (!db) return undefined
 
     const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-
-    const recombine = () => {
-      setData((prev) => ({
-        ...prev,
-        loading: false,
-        cases: attachPlans(rawCases, rawPlans),
-      }))
-    }
-
     const unsubscribers = []
 
-    // cases where merged_into == null
-    unsubscribers.push(
-      onSnapshot(
-        query(collection(db, 'cases'), where('merged_into', '==', null)),
-        (snap) => {
-          rawCases = docs(snap)
-          recombine()
-        },
-      ),
-    )
-
-    // plans: listen to all, group + sort by version in the browser so no
-    // composite index is required.
-    unsubscribers.push(
-      onSnapshot(collection(db, 'plans'), (snap) => {
-        rawPlans = docs(snap)
-        recombine()
-      }),
-    )
-
-    // log ordered by time descending, newest 20
-    unsubscribers.push(
-      onSnapshot(
-        query(collection(db, 'log'), orderBy('time', 'desc'), limit(20)),
-        (snap) => setData((prev) => ({ ...prev, log: docs(snap) })),
-      ),
-    )
-
-    // messages where status == "waiting"
-    unsubscribers.push(
-      onSnapshot(
-        query(collection(db, 'messages'), where('status', '==', 'waiting')),
-        (snap) => setData((prev) => ({ ...prev, messages: docs(snap) })),
-      ),
-    )
-
-    // all roads -> map of road_id -> status
+    // Roads are real entities, so we always read them live from Firestore —
+    // even in mock mode, where everything else comes from mock data.
     unsubscribers.push(
       onSnapshot(collection(db, 'roads'), (snap) =>
         setData((prev) => ({ ...prev, roads: roadsToMap(docs(snap)) })),
       ),
     )
+
+    // In mock mode, cases/plans/log/messages stay from the mock snapshot; only
+    // the roads listener above runs.
+    if (!useMock) {
+      // Raw snapshot holders; recombined whenever either updates.
+      let rawCases = []
+      let rawPlans = []
+
+      const recombine = () => {
+        setData((prev) => ({
+          ...prev,
+          loading: false,
+          cases: attachPlans(rawCases, rawPlans),
+        }))
+      }
+
+      // cases where merged_into == null
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'cases'), where('merged_into', '==', null)),
+          (snap) => {
+            rawCases = docs(snap)
+            recombine()
+          },
+        ),
+      )
+
+      // plans: listen to all, group + sort by version in the browser so no
+      // composite index is required.
+      unsubscribers.push(
+        onSnapshot(collection(db, 'plans'), (snap) => {
+          rawPlans = docs(snap)
+          recombine()
+        }),
+      )
+
+      // log ordered by time descending, newest 20
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'log'), orderBy('time', 'desc'), limit(20)),
+          (snap) => setData((prev) => ({ ...prev, log: docs(snap) })),
+        ),
+      )
+
+      // messages where status == "waiting"
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'messages'), where('status', '==', 'waiting')),
+          (snap) => setData((prev) => ({ ...prev, messages: docs(snap) })),
+        ),
+      )
+    }
 
     // Clean up every listener on unmount.
     return () => {
