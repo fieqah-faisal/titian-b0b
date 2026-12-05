@@ -6,8 +6,13 @@ Run from the repo root (venv active, same .env as the backend):
 
 Every few seconds it:
   1. turns new pending reports (paste box or Telegram) into cases,
-  2. if new cases appeared, merges duplicates and scores trust once,
-  3. plans any open case that has a confirmed location but no plan yet
+  2. folds a resident's Telegram reply into the case we asked about (and
+     confirms the place if they name it), and attaches a shared Telegram
+     location to their open case,
+  3. if cases appeared or changed, merges duplicates and scores trust once,
+  4. drafts one follow-up question ("Which surau?") for each case with no
+     confirmed location; it waits on the dashboard for the coordinator,
+  5. plans any open case that has a confirmed location but no plan yet
      (for example right after the coordinator clicks "Set location").
 Continuously, it replans affected cases whenever a road is closed or reopened.
 
@@ -33,6 +38,10 @@ from backend.planner import (  # noqa: E402
     write_plan_for_case,
 )
 from backend.processor import ProcessOutcome, run_process_pending  # noqa: E402
+try:  # run as `python scripts/serve_demo.py` (this folder is on sys.path)
+    from followups import attach_shared_locations, attach_text_replies, draft_followups  # noqa: E402
+except ImportError:  # run as `python -m scripts.serve_demo`
+    from scripts.followups import attach_shared_locations, attach_text_replies, draft_followups  # noqa: E402
 
 POLL_SECONDS = 3
 
@@ -72,6 +81,15 @@ def watch_roads(db):
     return db.collection("roads").on_snapshot(on_snapshot)
 
 
+def _safe(name, fn, *args) -> int:
+    """Run an optional follow-up step; a failure there never blocks routing."""
+    try:
+        return fn(*args) or 0
+    except Exception as exc:  # never print SOS text
+        print(f"serve: {name} skipped ({type(exc).__name__})")
+        return 0
+
+
 def main() -> None:
     _load_env()
     config = load_config()
@@ -83,12 +101,15 @@ def main() -> None:
     try:
         while True:
             try:
+                replies = _safe("replies", attach_text_replies, db)
                 outcomes = run_process_pending(deps)
                 for o in outcomes:
                     print(f"serve: report -> {o.kind.value} {o.case_id or o.reason or o.error_summary or ''}")
-                if any(o.kind == ProcessOutcome.WRITTEN for o in outcomes):
+                attached = _safe("shared locations", attach_shared_locations, db)
+                if replies or attached or any(o.kind == ProcessOutcome.WRITTEN for o in outcomes):
                     dedup_cases(db)
                     score_all_cases(db)
+                _safe("follow-ups", draft_followups, db)
                 plan_unplanned(db)
             except Exception as exc:  # keep the demo alive; never print SOS text
                 print(f"serve: loop error ({type(exc).__name__}), retrying")
