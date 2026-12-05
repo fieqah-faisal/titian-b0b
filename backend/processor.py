@@ -97,10 +97,16 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Iterable
 
+from backend.cache import ExtractionCache
 from backend.case_writer import WriteOutcome, write_case_for_report
 from backend.extractor.base import Extractor
+from backend.locate import match_landmark
 from backend.logging_safe import safe_log
 from backend.schema import (
+    CASE_CANDIDATES,
+    CASE_LANDMARK,
+    CASE_LOCATION,
+    CASE_LOCATION_STATUS,
     REPORT_CASE_ID,
     REPORT_PROCESSED,
     REPORT_SOURCE,
@@ -125,9 +131,14 @@ __all__ = [
     "listener_seam",
 ]
 
-# The ingestion channel Checkpoint 1 processes (Requirement 4.1). Kept as a
-# module constant so the predicate and the pending query agree in one place.
+# The ingestion channels Checkpoint 1 processes. Both the dashboard paste box
+# (source "paste") and Person C's Telegram bot (source "telegram") write text
+# reports with the same reports/ contract, so the intake core handles both.
+# Kept as module constants so the predicate and the pending query agree in one
+# place (Requirement 4.1, extended to accept telegram-sourced text reports).
 _PASTE_SOURCE = "paste"
+_TELEGRAM_SOURCE = "telegram"
+_TEXT_SOURCES = (_PASTE_SOURCE, _TELEGRAM_SOURCE)
 
 # Firestore collection the pending query reads (contract-fixed).
 _REPORTS_COLLECTION = "reports"
@@ -234,10 +245,23 @@ class Deps:
     ``extractor``
         Any object satisfying the :class:`~backend.extractor.base.Extractor`
         protocol (``extract(text) -> dict``).
+    ``cache``
+        Optional :class:`~backend.cache.ExtractionCache`. When present and
+        enabled, a cache hit on the report text skips the extractor call for an
+        instant demo (Requirement 15); the cached result still goes through the
+        validator. ``None`` disables caching entirely (every text is extracted
+        fresh).
+    ``landmarks_path``
+        Optional path to the landmark GeoJSON used by the locate step
+        (Requirement 7). ``None`` uses :mod:`backend.locate`'s default
+        (``data/landmarks.geojson``). A missing/unreadable file yields no
+        candidates and ``location_status == "uncertain"`` (fail-soft).
     """
 
     db: Any
     extractor: Extractor
+    cache: ExtractionCache | None = None
+    landmarks_path: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -354,18 +378,21 @@ def _looks_like_reference(report: Any) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _is_pending_paste(fields: dict[str, Any]) -> bool:
-    """Return True iff ``fields`` describe a Pending_Text_Report.
+def _is_pending_text_report(fields: dict[str, Any]) -> bool:
+    """Return True iff ``fields`` describe a pending text report to process.
 
-    The predicate (Requirement 4.1): ``source == "paste"`` AND ``processed`` is
-    falsy (``false``/absent) AND ``text`` is a **non-empty string** (a non-null
-    ``str`` with at least one character). ``text`` being ``None``, a non-string,
-    or the empty string fails the guard. This mirrors the query filter
-    (``source == "paste"`` AND ``processed == false``) and adds the non-null
-    text guard the design places inside :func:`process_report` rather than in
-    the query (Requirement 2.2 note in design.md).
+    The predicate (Requirement 4.1, extended): ``source`` is a text channel
+    (``"paste"`` or ``"telegram"``) AND ``processed`` is falsy (``false`` /
+    absent) AND ``text`` is a **non-empty string** (a non-null ``str`` with at
+    least one character). ``text`` being ``None``, a non-string, or the empty
+    string fails the guard — so a Telegram *image-only* report (``text`` null,
+    ``image_b64`` set) is correctly skipped, since screenshot extraction is out
+    of scope for Checkpoint 1. This mirrors the query filter (``source in
+    {paste, telegram}`` AND ``processed == false``) and adds the non-empty text
+    guard the design places inside :func:`process_report` rather than in the
+    query.
     """
-    if fields.get(REPORT_SOURCE) != _PASTE_SOURCE:
+    if fields.get(REPORT_SOURCE) not in _TEXT_SOURCES:
         return False
     if fields.get(REPORT_PROCESSED):  # True (or any truthy) -> not pending
         return False
@@ -373,6 +400,38 @@ def _is_pending_paste(fields: dict[str, Any]) -> bool:
     if not isinstance(text, str) or text == "":
         return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# Locate step (Requirement 7, Option a)
+# ---------------------------------------------------------------------------
+
+
+def _apply_locate(case: dict[str, Any], landmarks_path: str | None) -> None:
+    """Enrich an accepted ``case`` with landmark candidates, in place.
+
+    If ``case[landmark]`` is set, match it against the landmark file and, when
+    one or more landmarks match, fill ``case[candidates]`` with ``{name, lat,
+    lon}`` maps and set ``case[location_status] = "located"``. ``location`` is
+    left ``None`` — a landmark match provides candidates, never a confirmed
+    position (Requirements 7.2, 7.4, 7.5).
+
+    With no landmark, or no match, the case is left exactly as the validator
+    produced it (empty ``candidates``; ``location_status`` "uncertain" for a
+    landmark-only case, else "unknown"). The match is fail-soft via
+    :func:`backend.locate.match_landmark`: a missing/unreadable landmark file
+    simply yields no candidates (Requirement 7.7).
+    """
+    landmark = case.get(CASE_LANDMARK)
+    if not landmark:
+        return
+    candidates = match_landmark(landmark, path=landmarks_path)
+    if not candidates:
+        return
+    case[CASE_CANDIDATES] = candidates
+    case[CASE_LOCATION_STATUS] = "located"
+    # Invariant: a landmark match never asserts an exact location (R7.2).
+    case[CASE_LOCATION] = None
 
 
 # ---------------------------------------------------------------------------
@@ -414,8 +473,8 @@ def process_report(report: Any, deps: Deps) -> Outcome:
     report_id = normalized.report_id
     fields = normalized.fields
 
-    # (2) Re-check the predicate. Not a pending paste report -> skip.
-    if not _is_pending_paste(fields):
+    # (2) Re-check the predicate. Not a pending text report -> skip.
+    if not _is_pending_text_report(fields):
         safe_log(
             "process_report.skipped_not_pending",
             report_id=report_id,
@@ -425,19 +484,28 @@ def process_report(report: Any, deps: Deps) -> Outcome:
 
     text = fields[REPORT_TEXT]  # guaranteed a non-empty str by the predicate
 
-    # (3) Extract. An extractor is not expected to raise, but guard defensively
-    #     so a buggy/real extractor error becomes a safe FAILED, never a leak.
-    try:
-        raw = deps.extractor.extract(text)
-    except Exception as exc:  # noqa: BLE001 - surfaced as a safe FAILED outcome
-        summary = type(exc).__name__
-        safe_log(
-            "process_report.extract_failed",
-            report_id=report_id,
-            outcome=ProcessOutcome.FAILED.value,
-            error=summary,
-        )
-        return Outcome.failed(summary)
+    # (3) Extract, with an optional cache in front (Requirement 15). A cache hit
+    #     returns the stored extractor output and skips the extractor call for an
+    #     instant demo; a miss extracts fresh and stores the result. The cached
+    #     result still flows through the validator below, so caching never
+    #     bypasses contract validation (Requirement 15.3). An extractor error
+    #     becomes a safe FAILED, never a leak.
+    raw = deps.cache.get(text) if deps.cache is not None else None
+    if raw is None:
+        try:
+            raw = deps.extractor.extract(text)
+        except Exception as exc:  # noqa: BLE001 - surfaced as a safe FAILED outcome
+            summary = type(exc).__name__
+            safe_log(
+                "process_report.extract_failed",
+                report_id=report_id,
+                outcome=ProcessOutcome.FAILED.value,
+                error=summary,
+            )
+            return Outcome.failed(summary)
+        if deps.cache is not None:
+            # Best-effort store; cache write errors are swallowed inside set().
+            deps.cache.set(text, raw)
 
     # (4) Validate. ``report_text=text`` makes the validator copy original_text
     #     byte-for-byte from the report, never from the extractor (R4.6).
@@ -453,6 +521,18 @@ def process_report(report: Any, deps: Deps) -> Outcome:
             reason=result.reason,
         )
         return Outcome.rejected(result.reason or "rejected")
+
+    # (4.5) Locate (Requirement 7, Option a). If the validated case carries a
+    #       landmark, match it against data/landmarks.geojson. Matches populate
+    #       the ``candidates`` array with {name, lat, lon} maps and bump
+    #       ``location_status`` to "located" — but ``location`` stays None: a
+    #       landmark match offers candidates for the Dashboard_User to confirm,
+    #       it never asserts an exact position (Requirements 7.2, 7.4, 7.5).
+    #       No match leaves candidates empty and the status as the validator set
+    #       it ("uncertain" for a landmark-only case). The locate read is
+    #       fail-soft: a missing/unreadable landmark file yields no candidates
+    #       and never fails the report (Requirement 7.7).
+    _apply_locate(result.case, deps.landmarks_path)
 
     # (5) Accepted -> transactional write. Prefer the DocumentReference when we
     #     have one (real snapshot/ref inputs); otherwise hand the writer the id
@@ -523,7 +603,7 @@ def query_pending_paste_reports(db: Any) -> Iterable[Any]:
     then correctly skipped (``SKIPPED_NOT_PENDING``) by :func:`process_report`.
     """
     collection = db.collection(_REPORTS_COLLECTION)
-    query = collection.where(REPORT_SOURCE, "==", _PASTE_SOURCE).where(
+    query = collection.where(REPORT_SOURCE, "in", list(_TEXT_SOURCES)).where(
         REPORT_PROCESSED, "==", False
     )
     return query.stream()
@@ -597,7 +677,7 @@ def listener_seam(db: Any, deps: Deps, *, activate: bool = False) -> Any:
     # Build the same pending-paste query and route every changed document
     # through the identical process_report core (Requirement 2.4).
     collection = db.collection(_REPORTS_COLLECTION)
-    query = collection.where(REPORT_SOURCE, "==", _PASTE_SOURCE).where(
+    query = collection.where(REPORT_SOURCE, "in", list(_TEXT_SOURCES)).where(
         REPORT_PROCESSED, "==", False
     )
 
