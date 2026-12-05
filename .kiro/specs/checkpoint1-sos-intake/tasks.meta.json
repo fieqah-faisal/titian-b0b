@@ -1,0 +1,403 @@
+{
+  "pbtResults": {
+    "5.3 Write property test that every accepted case conforms to the contract shape": {
+      "status": "passed",
+      "lastRunTimestamp": 1796453769792
+    },
+    "5.2 Write property test that validated `needs` is a duplicate-free subset of the enum": {
+      "status": "passed",
+      "lastRunTimestamp": 1796453855933
+    },
+    "5.6 Write property test that a landmark never yields a non-null location": {
+      "status": "passed",
+      "lastRunTimestamp": 1796454280555
+    },
+    "5.7 Write property test that out-of-scope fields carry neutral defaults": {
+      "status": "passed",
+      "lastRunTimestamp": 1796454282557
+    }
+  },
+  "executionHistory": {
+    "1. Scaffold the `backend/` package, dependencies, and root ignore rules": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450720269
+      },
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450732682
+      },
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451146054
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451767103
+      }
+    ],
+    "2.1 Implement `backend/schema.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450720772
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451563551
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451744405
+      }
+    ],
+    "3.1 Implement `backend/logging_safe.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450720888
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451564440
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451745118
+      }
+    ],
+    "4.1 Implement `backend/extractor/base.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721099
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451772296
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451954473
+      }
+    ],
+    "4.2 Implement `backend/extractor/fake.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721250
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451959301
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796452114874
+      }
+    ],
+    "5.1 Implement `backend/validator.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721339
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796452120213
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796452887117
+      }
+    ],
+    "6. Checkpoint — pure-logic layer green": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721439
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454338893
+      }
+    ],
+    "7.1 Implement `backend/config.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721593
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454353551
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454604434
+      }
+    ],
+    "8.1 Implement `backend/firebase_client.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721691
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454354099
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454605288
+      }
+    ],
+    "9.1 Implement `backend/case_writer.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721787
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454611924
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454826530
+      }
+    ],
+    "10.1 Implement `backend/processor.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721882
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454910949
+      }
+    ],
+    "11.1 Implement `backend/cli.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450721979
+      }
+    ],
+    "12.1 Implement `backend/seed.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450722082
+      }
+    ],
+    "13. Checkpoint — full offline pipeline green (fake extractor + emulator)": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450722192
+      }
+    ],
+    "14.1 Implement `backend/extractor/real_gemini.py`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450722308
+      }
+    ],
+    "15. Write `backend/README`": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450722467
+      }
+    ],
+    "16. Final checkpoint — ensure the full offline suite passes": [
+      {
+        "executionId": "52be1c49-d716-441c-89f6-9705a4875089",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796450722571
+      }
+    ],
+    "2. Define the schema, enums, and neutral-default case factory": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451744537
+      }
+    ],
+    "3. Implement the safe-logging redaction helper (needed early so nothing logs secrets or SOS text)": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796451745208
+      }
+    ],
+    "4. Define the Extractor interface and the offline Fake_Extractor": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796452114990
+      }
+    ],
+    "5. Implement the Validator (repair-vs-reject), the single contract enforcement point": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796452887308
+      }
+    ],
+    "2.2 Write unit tests for the schema and neutral-default factory": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796453052279
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454067787
+      }
+    ],
+    "3.2 Write property test that logs never contain SOS text or secrets": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796453053687
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454064473
+      }
+    ],
+    "4.3 Write unit test that fake output is marked as a fixture": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796453054814
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454066790
+      }
+    ],
+    "5.2 Write property test that validated `needs` is a duplicate-free subset of the enum": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796453056041
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454065595
+      }
+    ],
+    "5.3 Write property test that every accepted case conforms to the contract shape": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796453056900
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454068868
+      }
+    ],
+    "5.4 Write property test that missing/empty `summary_en` (or uncoercible result) is rejected": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454074805
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454331800
+      }
+    ],
+    "5.5 Write property test that undetermined optional fields become null, never invented": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454076168
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454333266
+      }
+    ],
+    "5.6 Write property test that a landmark never yields a non-null location": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454077176
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454333912
+      }
+    ],
+    "5.7 Write property test that out-of-scope fields carry neutral defaults": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454078004
+      },
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454330459
+      }
+    ],
+    "7. Implement the config loader with fail-fast behavior": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454604580
+      }
+    ],
+    "8. Implement the Firebase client (ADC init + Firestore handle)": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454605408
+      }
+    ],
+    "9. Implement the atomic, idempotent Case_Writer": [
+      {
+        "executionId": "400cc60a-fe07-4e9e-9d43-6ed109d35d35",
+        "chatSessionId": "sess_215df350-8831-400a-b387-1c0eda36294e",
+        "timestamp": 1796454826682
+      }
+    ]
+  }
+}
