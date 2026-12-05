@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'react'
+import {
+  collection,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+} from 'firebase/firestore'
+import { db, isFirebaseConfigured } from '../firebase'
+import {
+  mockCases,
+  mockPlans,
+  mockLog,
+  mockMessages,
+  mockRoads,
+} from '../mock'
+
+// Build a road_id -> status map from an array of road docs.
+function roadsToMap(roads) {
+  const map = {}
+  for (const road of roads) map[road.id] = road.status
+  return map
+}
+
+// Given all plans and the cases, attach the current and previous plan version
+// to each case. Plans are sorted by version in the browser (no Firestore index
+// needed). current = the plan whose id is case.current_plan_id; previous = the
+// plan with the next-lower version for that case.
+function attachPlans(cases, plans) {
+  const byCase = {}
+  for (const plan of plans) {
+    ;(byCase[plan.case_id] ??= []).push(plan)
+  }
+  for (const list of Object.values(byCase)) {
+    list.sort((a, b) => a.version - b.version)
+  }
+
+  return cases.map((c) => {
+    const list = byCase[c.id] ?? []
+    const currentIndex = c.current_plan_id
+      ? list.findIndex((p) => p.id === c.current_plan_id)
+      : list.length - 1
+    const current = currentIndex >= 0 ? list[currentIndex] : null
+    const previous = currentIndex > 0 ? list[currentIndex - 1] : null
+    return { ...c, plans: list, current_plan: current, previous_plan: previous }
+  })
+}
+
+const MOCK_SNAPSHOT = {
+  loading: false,
+  usingMock: true,
+  cases: attachPlans(mockCases, mockPlans),
+  log: [...mockLog].sort((a, b) => b.time - a.time).slice(0, 20),
+  messages: mockMessages,
+  roads: roadsToMap(mockRoads),
+}
+
+export function useLiveData() {
+  const [data, setData] = useState(() =>
+    isFirebaseConfigured
+      ? {
+          loading: true,
+          usingMock: false,
+          cases: [],
+          log: [],
+          messages: [],
+          roads: {},
+        }
+      : MOCK_SNAPSHOT,
+  )
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db) return undefined
+
+    // Raw snapshot holders; recombined whenever any of them updates.
+    let rawCases = []
+    let rawPlans = []
+
+    const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+
+    const recombine = () => {
+      setData((prev) => ({
+        ...prev,
+        loading: false,
+        cases: attachPlans(rawCases, rawPlans),
+      }))
+    }
+
+    const unsubscribers = []
+
+    // cases where merged_into == null
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, 'cases'), where('merged_into', '==', null)),
+        (snap) => {
+          rawCases = docs(snap)
+          recombine()
+        },
+      ),
+    )
+
+    // plans: listen to all, group + sort by version in the browser so no
+    // composite index is required.
+    unsubscribers.push(
+      onSnapshot(collection(db, 'plans'), (snap) => {
+        rawPlans = docs(snap)
+        recombine()
+      }),
+    )
+
+    // log ordered by time descending, newest 20
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, 'log'), orderBy('time', 'desc'), limit(20)),
+        (snap) => setData((prev) => ({ ...prev, log: docs(snap) })),
+      ),
+    )
+
+    // messages where status == "waiting"
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, 'messages'), where('status', '==', 'waiting')),
+        (snap) => setData((prev) => ({ ...prev, messages: docs(snap) })),
+      ),
+    )
+
+    // all roads -> map of road_id -> status
+    unsubscribers.push(
+      onSnapshot(collection(db, 'roads'), (snap) =>
+        setData((prev) => ({ ...prev, roads: roadsToMap(docs(snap)) })),
+      ),
+    )
+
+    // Clean up every listener on unmount.
+    return () => {
+      for (const unsub of unsubscribers) unsub()
+    }
+  }, [])
+
+  return data
+}
