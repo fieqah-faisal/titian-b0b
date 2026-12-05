@@ -47,19 +47,26 @@ function geoJsonCenter(geo) {
   return [sumLat / n, sumLon / n]
 }
 
+// Route line styling (used later when plan paths are drawn). Blue, weight 6 —
+// together with closed roads these are the most visible things on the map.
+export const ROUTE_STYLE = { color: '#2563eb', weight: 6, opacity: 1 }
+
 // Road styling driven by the Firestore road statuses. A road_id with no entry
-// is treated as verified open (green), per the data contract.
+// is treated as verified open, per the data contract. Visual hierarchy:
+// verified-open roads are thin and quiet so the closed road (and the route)
+// stand out as the most prominent lines on the map.
 function roadStyle(roadStatuses) {
   return (feature) => {
     const status = roadStatuses[feature?.properties?.road_id]
     if (status === 'closed') {
-      return { color: '#b91c1c', weight: 4 }
+      // Loudest road: thick, red, fully opaque.
+      return { color: '#dc2626', weight: 6, opacity: 1 }
     }
     if (status === 'unverified') {
-      return { color: '#6b7280', weight: 4, dashArray: '6 6' }
+      return { color: '#6b7280', weight: 3, opacity: 1, dashArray: '6 6' }
     }
-    // no document / verified_open
-    return { color: '#15803d', weight: 4 }
+    // no document / verified_open — quiet, but still lighter than closed/route.
+    return { color: '#15803d', weight: 3, opacity: 0.6 }
   }
 }
 
