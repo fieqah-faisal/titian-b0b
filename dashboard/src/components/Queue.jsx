@@ -15,7 +15,7 @@ function trustBadge(trust) {
     signals.length === 0
 
   if (notScored) {
-    return { label: 'Not scored', className: 'bg-gray-100 text-gray-500' }
+    return { label: 'Not scored', className: 'bg-slate-100 text-slate-500' }
   }
   if (score >= 0.6) {
     return { label: 'Trusted', className: 'bg-green-100 text-green-800' }
@@ -26,6 +26,25 @@ function trustBadge(trust) {
   return { label: 'Held', className: 'bg-red-100 text-red-800' }
 }
 
+// Per-status visual styling: left accent stripe + status pill colours.
+const STATUS_STYLE = {
+  new: { stripe: 'bg-blue-500', pill: 'bg-blue-100 text-blue-800' },
+  needs_info: { stripe: 'bg-amber-500', pill: 'bg-amber-100 text-amber-800' },
+  ready: { stripe: 'bg-indigo-500', pill: 'bg-indigo-100 text-indigo-800' },
+  dispatched: { stripe: 'bg-purple-500', pill: 'bg-purple-100 text-purple-800' },
+  rescued: { stripe: 'bg-green-500', pill: 'bg-green-100 text-green-800' },
+  handed_to_999: { stripe: 'bg-slate-400', pill: 'bg-slate-200 text-slate-700' },
+  closed: { stripe: 'bg-slate-300', pill: 'bg-slate-100 text-slate-500' },
+}
+
+const NEED_ICON = {
+  mobility: '♿',
+  medical: '🩺',
+  elderly: '👵',
+  child: '🧒',
+  pregnant: '🤰',
+}
+
 function CaseCard({ case: c, selected, onSelect }) {
   const [showSignals, setShowSignals] = useState(false)
 
@@ -33,6 +52,10 @@ function CaseCard({ case: c, selected, onSelect }) {
   const badge = trustBadge(c.trust)
   const signals = c.trust?.signals ?? []
   const reportCount = c.report_ids?.length ?? 0
+  const sStyle = STATUS_STYLE[c.status] ?? {
+    stripe: 'bg-slate-300',
+    pill: 'bg-slate-100 text-slate-600',
+  }
 
   const select = () => onSelect?.(c.id)
   const onKeyDown = (e) => {
@@ -49,80 +72,92 @@ function CaseCard({ case: c, selected, onSelect }) {
       aria-pressed={selected}
       onClick={select}
       onKeyDown={onKeyDown}
-      className={`w-full cursor-pointer rounded border p-3 text-left text-base transition-colors ${
+      className={`group relative w-full cursor-pointer overflow-hidden rounded-xl border text-left text-base transition-all ${
         selected
-          ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-400'
-          : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
+          ? 'border-blue-500 bg-blue-50/60 shadow-md ring-1 ring-blue-400'
+          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="font-bold text-gray-900">{c.summary_en}</p>
+      {/* Status accent stripe */}
+      <span className={`absolute inset-y-0 left-0 w-1 ${sStyle.stripe}`} />
 
-        {/* Trust badge — click toggles the signals list without selecting. */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            setShowSignals((v) => !v)
-          }}
-          aria-expanded={showSignals}
-          title={
-            typeof score === 'number'
-              ? `Trust score ${Math.round(score * 100)}%`
-              : 'No trust score'
-          }
-          className={`flex-shrink-0 rounded px-2 py-0.5 text-sm font-medium ${badge.className}`}
-        >
-          {badge.label}
-        </button>
-      </div>
+      <div className="p-3 pl-4">
+        <div className="flex items-start justify-between gap-2">
+          <p className="font-semibold leading-snug text-slate-900">{c.summary_en}</p>
 
-      {showSignals && signals.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-0.5 text-sm">
-          {signals.map((s, i) => (
-            <li key={i} className="flex items-start gap-1">
-              <span
-                className={`font-bold ${s.effect === '+' ? 'text-green-700' : 'text-red-700'}`}
-              >
-                {s.effect}
-              </span>
-              <span className="text-gray-700">{s.label}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+          {/* Trust badge — click toggles the signals list without selecting. */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setShowSignals((v) => !v)
+            }}
+            aria-expanded={showSignals}
+            title={
+              typeof score === 'number'
+                ? `Trust score ${Math.round(score * 100)}% — click for signals`
+                : 'No trust score'
+            }
+            className={`tt-chip flex-shrink-0 ${badge.className} hover:brightness-95`}
+          >
+            {badge.label}
+            {signals.length > 0 && (
+              <span className="ml-1 opacity-60">{showSignals ? '▾' : '▸'}</span>
+            )}
+          </button>
+        </div>
 
-      <p className="mt-1 text-sm text-gray-600">
-        {c.people != null
-          ? `${c.people} ${c.people === 1 ? 'person' : 'people'}`
-          : 'People unknown'}
-        {reportCount > 1 ? ` · ${reportCount} reports` : ''}
-      </p>
-
-      {c.needs?.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-1">
-          {c.needs.map((need) => (
-            <li
-              key={need}
-              className="rounded-full bg-gray-100 px-2 py-0.5 text-sm text-gray-700"
-            >
-              {need}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-        {c.location_status === 'uncertain' ? (
-          <span className="text-amber-700">
-            Location unconfirmed: {c.candidates?.length ?? 0} possible
-            spot{(c.candidates?.length ?? 0) === 1 ? '' : 's'}
-          </span>
-        ) : (
-          <span>{c.location_status}</span>
+        {showSignals && signals.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1 rounded-lg bg-slate-50 p-2 text-sm">
+            {signals.map((s, i) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <span
+                  className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
+                    s.effect === '+' ? 'bg-green-600' : 'bg-red-600'
+                  }`}
+                >
+                  {s.effect}
+                </span>
+                <span className="text-slate-700">{s.label}</span>
+              </li>
+            ))}
+          </ul>
         )}
-        <span aria-hidden="true">·</span>
-        <span>{c.status}</span>
+
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className={`tt-chip ${sStyle.pill}`}>
+            {c.status.replace(/_/g, ' ')}
+          </span>
+          <span className="tt-chip bg-slate-100 text-slate-600">
+            {c.people != null
+              ? `${c.people} ${c.people === 1 ? 'person' : 'people'}`
+              : 'people unknown'}
+          </span>
+          {reportCount > 1 && (
+            <span className="tt-chip bg-slate-100 text-slate-600">
+              {reportCount} reports
+            </span>
+          )}
+          {c.needs?.map((need) => (
+            <span key={need} className="tt-chip bg-slate-100 text-slate-700">
+              <span className="mr-1" aria-hidden="true">
+                {NEED_ICON[need] ?? '•'}
+              </span>
+              {need}
+            </span>
+          ))}
+        </div>
+
+        <p className="mt-2 text-sm">
+          {c.location_status === 'uncertain' ? (
+            <span className="font-medium text-amber-700">
+              📍 Location unconfirmed — {c.candidates?.length ?? 0} possible
+              spot{(c.candidates?.length ?? 0) === 1 ? '' : 's'}
+            </span>
+          ) : (
+            <span className="text-slate-500">📍 {c.location_status}</span>
+          )}
+        </p>
       </div>
     </div>
   )
@@ -139,21 +174,37 @@ function Queue({
   const ordered = [...cases].sort(byNewest)
 
   return (
-    <section className="flex-1 rounded-lg border border-gray-300 bg-white p-4">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-base font-semibold text-gray-800">Case queue</h2>
-        <span className="text-sm text-gray-500">
-          {cases.length} case{cases.length === 1 ? '' : 's'}
-          {waiting > 0 ? ` · ${waiting} msg waiting` : ''}
-        </span>
+    <section className="tt-card flex min-h-0 flex-1 flex-col p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="tt-title flex items-center gap-2">
+          <span aria-hidden="true">📋</span> Case queue
+        </h2>
+        <div className="flex items-center gap-1.5">
+          <span className="tt-chip bg-slate-100 text-slate-600">
+            {cases.length}
+          </span>
+          {waiting > 0 && (
+            <span className="tt-chip bg-blue-100 text-blue-700">
+              {waiting} msg
+            </span>
+          )}
+        </div>
       </div>
 
       {loading && ordered.length === 0 ? (
-        <p className="mt-2 text-base text-gray-500">Loading cases…</p>
+        <div className="mt-3 flex flex-col gap-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100" />
+          ))}
+        </div>
       ) : ordered.length === 0 ? (
-        <p className="mt-2 text-base text-gray-500">No active cases.</p>
+        <div className="mt-6 flex flex-col items-center gap-1 py-6 text-center">
+          <span className="text-3xl" aria-hidden="true">🌊</span>
+          <p className="font-medium text-slate-600">No active cases</p>
+          <p className="tt-meta">New reports will appear here.</p>
+        </div>
       ) : (
-        <ul className="mt-3 flex flex-col gap-2">
+        <ul className="mt-3 flex flex-col gap-2.5">
           {ordered.map((c) => (
             <li key={c.id}>
               <CaseCard

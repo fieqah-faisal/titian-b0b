@@ -78,37 +78,44 @@ function AfterAction({ cases = [], roadDocs = [] }) {
   )
 
   return (
-    <div className="h-full overflow-y-auto p-4">
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
+    <div className="tt-scroll h-full overflow-y-auto p-5">
+      <div className="mx-auto flex max-w-4xl flex-col gap-5">
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          After-action review
+        </h1>
+
         {/* Summary stats */}
-        <section className="flex flex-wrap gap-4">
-          <div className="rounded-lg border border-gray-300 bg-white px-4 py-3">
-            <p className="text-sm text-gray-500">Cases</p>
-            <p className="text-2xl font-semibold">{cases.length}</p>
-          </div>
-          <div className="rounded-lg border border-gray-300 bg-white px-4 py-3">
-            <p className="text-sm text-gray-500">Boat responses</p>
-            <p className="text-2xl font-semibold">{boatCount}</p>
-          </div>
-          <div className="rounded-lg border border-gray-300 bg-white px-4 py-3">
-            <p className="text-sm text-gray-500">Closed roads</p>
-            <p className="text-2xl font-semibold">{closedRoads.length}</p>
-          </div>
+        <section className="grid grid-cols-3 gap-4">
+          {[
+            { label: 'Cases', value: cases.length, icon: '📋', accent: 'text-slate-900' },
+            { label: 'Boat responses', value: boatCount, icon: '🛟', accent: 'text-cyan-700' },
+            { label: 'Closed roads', value: closedRoads.length, icon: '🚧', accent: 'text-red-700' },
+          ].map((s) => (
+            <div key={s.label} className="tt-card p-4">
+              <p className="flex items-center gap-1.5 text-sm text-slate-500">
+                <span aria-hidden="true">{s.icon}</span> {s.label}
+              </p>
+              <p className={`mt-1 text-3xl font-bold ${s.accent}`}>{s.value}</p>
+            </div>
+          ))}
         </section>
 
         {/* Closed roads */}
-        <section className="rounded-lg border border-gray-300 bg-white p-4">
-          <h2 className="text-base font-semibold text-gray-800">Closed roads</h2>
+        <section className="tt-card p-4">
+          <h2 className="tt-title flex items-center gap-2">
+            <span aria-hidden="true">🚧</span> Closed roads
+          </h2>
           {closedRoads.length === 0 ? (
-            <p className="mt-2 text-base text-gray-500">No roads closed.</p>
+            <p className="tt-meta mt-2">No roads closed.</p>
           ) : (
-            <ul className="mt-2 flex flex-col gap-1 text-base">
+            <ul className="mt-2 flex flex-col divide-y divide-slate-100">
               {closedRoads.map((r) => (
-                <li key={r.id} className="flex justify-between gap-4">
-                  <span className="text-gray-800">
+                <li key={r.id} className="flex items-center justify-between gap-4 py-2">
+                  <span className="flex items-center gap-2 text-slate-800">
+                    <span className="h-2 w-2 flex-shrink-0 rounded-full bg-red-500" />
                     {roadNames[r.id] ?? roadDisplayName(null)}
                   </span>
-                  <span className="text-sm text-gray-500">
+                  <span className="tt-meta flex-shrink-0">
                     {formatClock(r.updated_at) || '—'}
                   </span>
                 </li>
@@ -118,40 +125,53 @@ function AfterAction({ cases = [], roadDocs = [] }) {
         </section>
 
         {/* Case table */}
-        <section className="rounded-lg border border-gray-300 bg-white p-4">
+        <section className="tt-card p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-gray-800">Cases</h2>
+            <h2 className="tt-title flex items-center gap-2">
+              <span aria-hidden="true">📋</span> Cases
+            </h2>
             <button
               type="button"
               onClick={() => downloadCsv(cases)}
               disabled={cases.length === 0}
-              className="rounded bg-blue-600 px-3 py-1.5 text-base font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
+              className="tt-btn-primary"
             >
-              Export CSV
+              ⬇ Export CSV
             </button>
           </div>
 
           {cases.length === 0 ? (
-            <p className="mt-2 text-base text-gray-500">No cases.</p>
+            <p className="tt-meta mt-2">No cases.</p>
           ) : (
-            <table className="mt-3 w-full border-collapse text-base">
-              <thead>
-                <tr className="border-b border-gray-300 text-left text-sm text-gray-500">
-                  <th className="py-1 pr-3 font-medium">Summary</th>
-                  <th className="py-1 pr-3 font-medium">Status</th>
-                  <th className="py-1 font-medium">Wait</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cases.map((c) => (
-                  <tr key={c.id} className="border-b border-gray-100 align-top">
-                    <td className="py-1 pr-3 text-gray-800">{c.summary_en}</td>
-                    <td className="py-1 pr-3 text-gray-700">{c.status}</td>
-                    <td className="py-1 text-gray-700">{waitLabel(c)}</td>
+            <div className="mt-3 overflow-hidden rounded-lg border border-slate-200">
+              <table className="w-full border-collapse text-base">
+                <thead>
+                  <tr className="bg-slate-50 text-left text-sm text-slate-500">
+                    <th className="px-3 py-2 font-medium">Summary</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium">Wait</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {cases.map((c, i) => (
+                    <tr
+                      key={c.id}
+                      className={`align-top ${i % 2 ? 'bg-slate-50/50' : 'bg-white'}`}
+                    >
+                      <td className="px-3 py-2 text-slate-800">{c.summary_en}</td>
+                      <td className="px-3 py-2">
+                        <span className="tt-chip bg-slate-100 text-slate-600">
+                          {c.status.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">
+                        {waitLabel(c)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

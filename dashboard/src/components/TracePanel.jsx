@@ -8,6 +8,14 @@ const ACTOR_LABELS = {
   judge: 'Judge',
 }
 
+// Per-actor timeline dot + name colour.
+const ACTOR_STYLE = {
+  agent: { dot: 'bg-blue-500', text: 'text-blue-700' },
+  coordinator: { dot: 'bg-green-500', text: 'text-green-700' },
+  judge: { dot: 'bg-purple-500', text: 'text-purple-700' },
+  default: { dot: 'bg-slate-400', text: 'text-slate-600' },
+}
+
 // How long a newly-arrived entry stays highlighted.
 const HIGHLIGHT_MS = 2000
 
@@ -65,31 +73,58 @@ function TracePanel({ log = [], loading = false }) {
   }, [log])
 
   return (
-    <section className="flex-shrink-0 rounded-lg border border-gray-300 bg-white p-4">
-      <h2 className="text-base font-semibold text-gray-800">Trace</h2>
+    <section className="tt-card flex-shrink-0 p-4">
+      <h2 className="tt-title flex items-center gap-2">
+        <span aria-hidden="true">📜</span> Activity trace
+      </h2>
 
       {loading && log.length === 0 ? (
-        <p className="mt-2 text-base text-gray-500">Loading activity…</p>
-      ) : log.length === 0 ? (
-        <p className="mt-2 text-base text-gray-500">No activity yet.</p>
-      ) : (
-        <ul className="mt-3 flex flex-col gap-1 font-mono text-base">
-          {log.map((entry) => (
-            <li
-              key={entry.id}
-              className={`rounded px-1 py-0.5 transition-colors duration-500 ${
-                highlighted.has(entry.id) ? 'bg-yellow-100' : ''
-              }`}
-            >
-              <div className="mb-0.5 text-sm text-gray-400">
-                {formatTime(entry.time)}
-              </div>
-              <p className="break-words whitespace-pre-wrap text-gray-800">
-                <span className="font-semibold">{actorLabel(entry.actor)}:</span>{' '}
-                {humanizeRoadIds(entry.summary, roadNames)}
-              </p>
-            </li>
+        <div className="mt-3 flex flex-col gap-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />
           ))}
+        </div>
+      ) : log.length === 0 ? (
+        <div className="mt-6 flex flex-col items-center gap-1 py-4 text-center">
+          <span className="text-2xl" aria-hidden="true">🕊️</span>
+          <p className="tt-meta">No activity yet.</p>
+        </div>
+      ) : (
+        <ul className="mt-3 flex flex-col">
+          {log.map((entry, i) => {
+            const style = ACTOR_STYLE[entry.actor] ?? ACTOR_STYLE.default
+            const isNew = highlighted.has(entry.id)
+            return (
+              <li
+                key={entry.id}
+                className={`relative flex gap-3 rounded-lg px-2 py-2 transition-colors duration-700 ${
+                  isNew ? 'bg-amber-50' : ''
+                }`}
+              >
+                {/* Timeline rail + dot */}
+                <div className="relative flex flex-shrink-0 flex-col items-center">
+                  <span className={`z-10 mt-1 h-2.5 w-2.5 rounded-full ${style.dot}`} />
+                  {i < log.length - 1 && (
+                    <span className="absolute top-3 h-full w-px bg-slate-200" />
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-sm font-semibold ${style.text}`}>
+                      {actorLabel(entry.actor)}
+                    </span>
+                    <span className="flex-shrink-0 text-xs text-slate-400">
+                      {formatTime(entry.time)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 break-words whitespace-pre-wrap text-sm text-slate-700">
+                    {humanizeRoadIds(entry.summary, roadNames)}
+                  </p>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>

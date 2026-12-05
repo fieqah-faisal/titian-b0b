@@ -147,12 +147,20 @@ function roadStyle(roadStatuses) {
 // --- divIcons (Leaflet's default image icons break under Vite) ------------
 
 function caseIcon(peopleLabel, selected) {
-  const ring = selected ? 'box-shadow:0 0 0 3px #1d4ed8;' : ''
+  // Case pins are always red (urgency). Selection is shown by a larger pin with
+  // an offset blue halo ring + white gap, so a selected pin still reads clearly
+  // as the same red case pin — just emphasised, not a different colour.
+  const size = selected ? 36 : 28
+  const half = size / 2
+  const fontSize = selected ? 15 : 13
+  const ring = selected
+    ? 'box-shadow:0 0 0 3px #fff, 0 0 0 6px #2563eb, 0 2px 6px rgba(0,0,0,0.3);'
+    : 'box-shadow:0 1px 3px rgba(0,0,0,0.3);'
   return L.divIcon({
     className: '',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:#dc2626;color:#fff;font-weight:700;font-size:13px;border:2px solid #fff;${ring}">${peopleLabel}</div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#dc2626;color:#fff;font-weight:700;font-size:${fontSize}px;border:2px solid #fff;${ring}">${peopleLabel}</div>`,
+    iconSize: [size, size],
+    iconAnchor: [half, half],
   })
 }
 
@@ -465,20 +473,39 @@ function MapView({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-lg border border-gray-300">
+    <div className="relative h-full w-full overflow-hidden rounded-xl border border-slate-200 shadow-sm">
       {/* Set-location banner */}
       {settingLocation && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] bg-blue-600/95 px-4 py-2 text-center text-base font-medium text-white">
-          Click the map to set this case's location. Esc to cancel
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex items-center justify-center gap-2 bg-blue-600 px-4 py-2.5 text-center text-base font-medium text-white shadow-md">
+          <span aria-hidden="true">📍</span>
+          Click the map to set this case's location
+          <kbd className="rounded bg-white/20 px-1.5 py-0.5 text-sm">Esc</kbd>
+          to cancel
         </div>
       )}
 
       {/* Toast */}
       {toast && (
-        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded bg-yellow-100 px-3 py-1 text-sm font-medium text-yellow-800 shadow">
+        <div className="absolute bottom-4 left-1/2 z-[1000] -translate-x-1/2 rounded-lg bg-amber-100 px-3.5 py-1.5 text-sm font-medium text-amber-800 shadow-lg">
           {toast}
         </div>
       )}
+
+      {/* Map legend */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-[900] rounded-lg bg-white/90 px-3 py-2 text-xs shadow-md backdrop-blur-sm">
+        <div className="mb-1 font-semibold text-slate-700">Roads</div>
+        <div className="flex flex-col gap-0.5 text-slate-600">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1 w-4 rounded bg-[#16a34a]" /> open
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1 w-4 rounded bg-[#dc2626]" /> closed
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1 w-4 rounded bg-[#2563eb]" /> route
+          </span>
+        </div>
+      </div>
 
       <MapContainer
         center={center}
@@ -580,22 +607,31 @@ function MapView({
             position={activeRoad.position}
             eventHandlers={{ remove: () => setActiveRoad(null) }}
           >
-            <div className="flex flex-col gap-2">
-              <p className="text-base font-semibold text-gray-800">
+            <div className="flex min-w-[180px] flex-col gap-2">
+              <p className="text-base font-semibold text-slate-800">
                 {activeRoad.name}
               </p>
-              <p className="text-sm text-gray-500">
-                {activeClosed ? 'Currently closed' : 'Currently open'}
+              <p className="flex items-center gap-1.5 text-sm">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    activeClosed ? 'bg-red-500' : 'bg-green-500'
+                  }`}
+                />
+                <span className="text-slate-500">
+                  {activeClosed ? 'Currently closed' : 'Currently open'}
+                </span>
               </p>
               <button
                 type="button"
                 onClick={toggleRoad}
                 disabled={busy}
-                className={`rounded px-3 py-1.5 text-base font-medium text-white disabled:opacity-60 ${
-                  activeClosed ? 'bg-green-600' : 'bg-red-600'
+                className={`rounded-lg px-3 py-2 text-base font-medium text-white transition-colors disabled:opacity-60 ${
+                  activeClosed
+                    ? 'bg-green-600 hover:bg-green-700'
+                    : 'bg-red-600 hover:bg-red-700'
                 }`}
               >
-                {busy ? 'Saving…' : activeClosed ? 'Reopen' : 'Close this road'}
+                {busy ? 'Saving…' : activeClosed ? '↻ Reopen road' : '✕ Close this road'}
               </button>
             </div>
           </Popup>

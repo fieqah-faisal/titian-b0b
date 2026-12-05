@@ -1,16 +1,16 @@
 {
   "type": "Feature",
   "_demo": true,
-  "properties": { "name": "Taman Sri Muda flood extent (demo)" },
+  "properties": { "name": "Alam Impian flood extent (demo)" },
   "geometry": {
     "type": "Polygon",
     "coordinates": [
       [
-        [101.5300, 3.0520],
-        [101.5400, 3.0520],
-        [101.5400, 3.0440],
-        [101.5300, 3.0440],
-        [101.5300, 3.0520]
+        [101.5120, 3.0300],
+        [101.5240, 3.0300],
+        [101.5240, 3.0200],
+        [101.5120, 3.0200],
+        [101.5120, 3.0300]
       ]
     ]
   }

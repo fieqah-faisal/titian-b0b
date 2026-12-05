@@ -94,14 +94,17 @@ function WarningBar() {
 
   // Red only when there is a Selangor weather warning or a risky Selangor river.
   const isDanger = warnings.length > 0 || riskyRiver
-  const barStyle = !state.loading && isDanger ? 'bg-red-700' : 'bg-gray-600'
+  const barStyle =
+    !state.loading && isDanger
+      ? 'bg-gradient-to-r from-red-700 to-red-600'
+      : 'bg-slate-700'
 
   const headline = warnings[0]
     ? (warnings[0].heading_en ?? warnings[0].warning_issue?.title_en)
     : null
 
   const toggle = (
-    <label className="ml-auto flex flex-shrink-0 cursor-pointer items-center gap-2 text-base font-medium select-none">
+    <label className="ml-auto flex flex-shrink-0 cursor-pointer items-center gap-2.5 text-sm font-medium text-white/90 select-none">
       <span>Demo replay</span>
       <span className="relative inline-block h-6 w-11">
         <input
@@ -110,40 +113,50 @@ function WarningBar() {
           onChange={(e) => setDemo(e.target.checked)}
           className="peer sr-only"
         />
-        <span className="absolute inset-0 rounded-full bg-gray-400 transition-colors peer-checked:bg-green-500" />
-        <span className="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-5" />
+        <span className="absolute inset-0 rounded-full bg-white/30 transition-colors peer-checked:bg-green-400" />
+        <span className="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
       </span>
     </label>
   )
 
   return (
     <header
-      className={`flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3 text-base text-white ${barStyle}`}
+      className={`flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2.5 text-base text-white ${barStyle}`}
     >
+      {/* Severity icon */}
+      <span className="flex-shrink-0 text-lg" aria-hidden="true">
+        {isDanger && !state.loading ? '⚠️' : '🌧️'}
+      </span>
+
       {demo && (
-        <span className="rounded bg-yellow-400 px-2 py-0.5 text-base font-bold text-gray-900">
+        <span className="tt-chip bg-amber-300 font-bold text-slate-900">
           DEMO REPLAY
         </span>
       )}
 
       {state.loading ? (
-        <span>Loading warnings…</span>
+        <span className="text-white/90">Loading warnings…</span>
       ) : (
         <>
           {headline ? (
             <span>
-              <span className="font-semibold">Weather:</span> {headline}
+              <span className="font-semibold text-white/80">Weather</span>{' '}
+              {headline}
             </span>
           ) : (
-            <span>No active warnings for {REGION}</span>
+            <span className="text-white/90">No active warnings for {REGION}</span>
           )}
+
+          <span className="text-white/30" aria-hidden="true">
+            |
+          </span>
 
           {river &&
             (river.allNormal ? (
-              <span>Selangor rivers: normal</span>
+              <span className="text-white/90">Selangor rivers: normal</span>
             ) : (
               <span>
-                <span className="font-semibold">River:</span>{' '}
+                <span className="font-semibold text-white/80">River</span>{' '}
                 {river.station.station_name} —{' '}
                 <span className="font-semibold">{river.indicator}</span>
                 {river.station.water_level_trend

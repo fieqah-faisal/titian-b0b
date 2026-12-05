@@ -1,1 +1,103 @@
 @import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Titian dashboard — design tokens + shared component classes.       */
+/* Presentation only; no behavioural change.                          */
+/* ------------------------------------------------------------------ */
+
+:root {
+  --tt-bg: #f1f5f9;        /* app background (slate-100) */
+  --tt-surface: #ffffff;   /* cards */
+  --tt-border: #e2e8f0;    /* slate-200 */
+  --tt-ink: #0f172a;       /* slate-900 */
+  --tt-muted: #64748b;     /* slate-500 */
+  --tt-accent: #2563eb;    /* blue-600 */
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--tt-bg);
+  color: var(--tt-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@layer components {
+  /* Card surface */
+  .tt-card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+  }
+
+  /* Section heading inside a panel */
+  .tt-title {
+    @apply text-[15px] font-semibold tracking-tight text-slate-800;
+  }
+
+  /* Muted meta text */
+  .tt-meta {
+    @apply text-sm text-slate-500;
+  }
+
+  /* Pill / chip */
+  .tt-chip {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium;
+  }
+
+  /* Buttons. Tailwind v4 can't @apply one custom class inside another, so each
+     variant repeats the shared base utilities. */
+  .tt-btn-base {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-base font-medium
+      transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500
+      focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .tt-btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-base font-medium
+      transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500
+      focus-visible:ring-offset-1 disabled:cursor-not-allowed
+      bg-blue-600 text-white hover:bg-blue-700 disabled:bg-slate-300 disabled:text-white;
+  }
+  .tt-btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-base font-medium
+      transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500
+      focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50
+      border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  }
+  .tt-btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-base font-medium
+      transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500
+      focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50
+      bg-red-600 text-white hover:bg-red-700;
+  }
+  .tt-btn-success {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-base font-medium
+      transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500
+      focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50
+      bg-green-600 text-white hover:bg-green-700;
+  }
+
+  /* Text input / textarea */
+  .tt-input {
+    @apply w-full rounded-lg border border-slate-300 bg-white p-2.5 text-base text-slate-800
+      placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30;
+  }
+
+  /* Custom scrollbars for the scrolling columns */
+  .tt-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+  .tt-scroll::-webkit-scrollbar {
+    width: 8px;
+  }
+  .tt-scroll::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+  }
+}

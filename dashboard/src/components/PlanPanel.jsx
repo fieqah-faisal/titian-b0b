@@ -12,6 +12,17 @@ function etaLabel(min) {
   return min != null ? `${min} min` : 'ETA unknown'
 }
 
+// Small badge describing the responder mode.
+function ResponderBadge({ responder }) {
+  const map = {
+    vehicle: { label: '🚚 Vehicle', cls: 'bg-blue-100 text-blue-800' },
+    boat: { label: '🛟 Boat', cls: 'bg-cyan-100 text-cyan-800' },
+    none: { label: '⚠ No approach', cls: 'bg-red-100 text-red-800' },
+  }
+  const r = map[responder] ?? { label: responder, cls: 'bg-slate-100 text-slate-600' }
+  return <span className={`tt-chip ${r.cls}`}>{r.label}</span>
+}
+
 // "Staging A, 8 min" for a plan's from_point + eta.
 function pointLabel(plan) {
   if (!plan) return '—'
@@ -76,20 +87,29 @@ function MessagesSection({ selectedCase, messages = [], usingMock }) {
   }
 
   return (
-    <div className="mt-4 border-t border-gray-200 pt-3">
-      <h3 className="text-base font-semibold text-gray-800">Messages to send</h3>
+    <div className="mt-4 border-t border-slate-200 pt-3">
+      <h3 className="tt-title flex items-center gap-2">
+        <span aria-hidden="true">💬</span> Messages to send
+        {waiting.length > 0 && (
+          <span className="tt-chip bg-blue-100 text-blue-700">{waiting.length}</span>
+        )}
+      </h3>
 
       {waiting.length === 0 ? (
-        <p className="mt-1 text-sm text-gray-500">No messages waiting.</p>
+        <p className="tt-meta mt-1">No messages waiting.</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-3">
           {waiting.map((m) => {
             const byPhone = !m.chat_id
             return (
-              <li key={m.id} className="rounded border border-gray-200 p-2">
-                <div className="flex items-center justify-between text-sm text-gray-500">
-                  <span className="uppercase">{m.language}</span>
-                  <span>{byPhone ? 'no chat — phone' : 'via bot'}</span>
+              <li key={m.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                <div className="flex items-center justify-between text-xs font-medium">
+                  <span className="tt-chip bg-slate-200 text-slate-600 uppercase">
+                    {m.language}
+                  </span>
+                  <span className="text-slate-500">
+                    {byPhone ? '📞 phone' : '🤖 via bot'}
+                  </span>
                 </div>
                 <textarea
                   value={draftFor(m)}
@@ -97,19 +117,19 @@ function MessagesSection({ selectedCase, messages = [], usingMock }) {
                     setDrafts((d) => ({ ...d, [m.id]: e.target.value }))
                   }
                   rows={3}
-                  className="mt-1 w-full resize-y rounded border border-gray-300 p-2 text-base"
+                  className="tt-input mt-2 resize-y bg-white"
                 />
                 <button
                   type="button"
                   onClick={() => approve(m)}
                   disabled={!draftFor(m).trim() || busyId === m.id}
-                  className="mt-1 rounded bg-blue-600 px-3 py-1.5 text-base font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
+                  className="tt-btn-primary mt-2 w-full"
                 >
                   {busyId === m.id
                     ? 'Saving…'
                     : byPhone
-                      ? 'Mark sent by phone'
-                      : 'Approve and send'}
+                      ? '📞 Mark sent by phone'
+                      : '✓ Approve & send'}
                 </button>
               </li>
             )
@@ -119,9 +139,9 @@ function MessagesSection({ selectedCase, messages = [], usingMock }) {
 
       {toast && (
         <p
-          className={`mt-2 inline-block rounded px-2 py-0.5 text-sm font-medium ${
+          className={`mt-2 inline-block rounded-md px-2 py-0.5 text-sm font-medium ${
             toast.type === 'mock'
-              ? 'bg-yellow-100 text-yellow-800'
+              ? 'bg-amber-100 text-amber-800'
               : 'text-red-700'
           }`}
         >
@@ -214,129 +234,159 @@ function PlanPanel({
 
   // ---- render --------------------------------------------------------------
 
+  // Shared feedback line (dispatch / note / firebase status).
+  const feedback = (
+    <>
+      {!canWrite && !usingMock && <p className="tt-meta mt-2">Firebase not connected</p>}
+      {status && (
+        <p
+          className={`mt-2 inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-medium ${
+            status.type === 'ok'
+              ? 'bg-green-100 text-green-800'
+              : status.type === 'mock'
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-red-100 text-red-800'
+          }`}
+        >
+          {status.message}
+        </p>
+      )}
+    </>
+  )
+
+  const dispatchButtons = (
+    <>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={approveDispatch}
+          disabled={(!canWrite && !usingMock) || busy}
+          className="tt-btn-success flex-1"
+        >
+          {busy ? 'Working…' : '✓ Approve dispatch'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditing((v) => !v)}
+          disabled={(!canWrite && !usingMock) || busy}
+          className="tt-btn-ghost"
+        >
+          Edit
+        </button>
+      </div>
+      {editing && (
+        <div className="mt-2 flex flex-col gap-2">
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+            placeholder="Add a note for the log…"
+            className="tt-input resize-y"
+          />
+          <button
+            type="button"
+            onClick={saveNote}
+            disabled={!note.trim() || busy}
+            className="tt-btn-ghost self-start"
+          >
+            Save note
+          </button>
+        </div>
+      )}
+      {feedback}
+    </>
+  )
+
   let body
   if (!current) {
     body = (
-      <p className="mt-2 text-base text-gray-500">
-        {selectedCase ? 'No plan yet for this case.' : 'No case selected.'}
-      </p>
+      <div className="mt-3 flex flex-col items-center gap-1 rounded-lg bg-slate-50 py-6 text-center">
+        <span className="text-2xl" aria-hidden="true">🗺️</span>
+        <p className="font-medium text-slate-600">
+          {selectedCase ? 'No plan yet' : 'No case selected'}
+        </p>
+        <p className="tt-meta">
+          {selectedCase
+            ? 'The agent will plan a route once the location is set.'
+            : 'Select a case from the queue.'}
+        </p>
+      </div>
     )
   } else if (current.responder === 'none') {
-    // No drivable/boatable route: show the manual field checks.
     const checks = current.field_check_road_ids ?? []
     body = (
-      <div className="mt-2 text-base text-gray-800">
-        <p className="font-semibold text-red-700">No verified ground approach</p>
-        {current.reason && (
-          <p className="mt-1 text-sm text-gray-600">{current.reason}</p>
-        )}
-        <p className="mt-2 text-sm font-medium text-gray-700">
-          Roads to field-check:
+      <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3">
+        <p className="flex items-center gap-2 font-semibold text-red-800">
+          <span aria-hidden="true">⚠</span> No verified ground approach
         </p>
+        {current.reason && (
+          <p className="mt-1 text-sm text-slate-600">{current.reason}</p>
+        )}
+        <p className="mt-2 text-sm font-medium text-slate-700">Roads to field-check:</p>
         {checks.length > 0 ? (
           <ul className="mt-1 flex flex-wrap gap-1">
             {checks.map((rid) => (
-              <li
-                key={rid}
-                className="rounded bg-gray-100 px-2 py-0.5 text-sm text-gray-700"
-              >
+              <li key={rid} className="tt-chip bg-white font-mono text-xs text-slate-700">
                 {rid}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-gray-500">None listed.</p>
+          <p className="tt-meta mt-1">None listed.</p>
         )}
+        {dispatchButtons}
       </div>
     )
   } else if (current.version > 1) {
-    // Re-planned: highlighted "Plan changed" card with before -> after.
     body = (
-      <div className="mt-2 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-base text-gray-800">
-        <p className="font-bold text-amber-800">Plan changed</p>
-
-        {current.what_changed && <p className="mt-1">{current.what_changed}</p>}
-
-        <p className="mt-2 font-medium">
-          {pointLabel(previous)}{' '}
-          <span className="text-gray-500">→</span> {pointLabel(current)}
-        </p>
-
-        {current.reason && (
-          <p className="mt-2 text-sm">
-            <span className="font-semibold">Reason:</span> {current.reason}
+      <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+        <div className="flex items-center justify-between">
+          <p className="flex items-center gap-2 font-bold text-amber-800">
+            <span aria-hidden="true">🔄</span> Plan changed
           </p>
-        )}
-
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={approveDispatch}
-            disabled={(!canWrite && !usingMock) || busy}
-            className="rounded bg-blue-600 px-3 py-1.5 text-base font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
-          >
-            {busy ? 'Working…' : 'Approve dispatch'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditing((v) => !v)}
-            disabled={(!canWrite && !usingMock) || busy}
-            className="rounded border border-gray-400 px-3 py-1.5 text-base font-medium text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Edit
-          </button>
+          <ResponderBadge responder={current.responder} />
         </div>
 
-        {editing && (
-          <div className="mt-2 flex flex-col gap-2">
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={2}
-              placeholder="Add a note for the log…"
-              className="w-full resize-y rounded border border-gray-300 p-2 text-base"
-            />
-            <button
-              type="button"
-              onClick={saveNote}
-              disabled={!note.trim() || busy}
-              className="self-start rounded bg-gray-700 px-3 py-1.5 text-base font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
-            >
-              Save note
-            </button>
-          </div>
+        {current.what_changed && (
+          <p className="mt-2 text-slate-700">{current.what_changed}</p>
         )}
 
-        {!canWrite && !usingMock && (
-          <p className="mt-2 text-sm text-gray-500">Firebase not connected</p>
-        )}
-        {status && (
-          <p
-            className={`mt-2 inline-block rounded px-2 py-0.5 text-sm font-medium ${
-              status.type === 'ok'
-                ? 'text-green-700'
-                : status.type === 'mock'
-                  ? 'bg-yellow-100 text-yellow-800'
-                  : 'text-red-700'
-            }`}
-          >
-            {status.message}
+        <div className="mt-3 flex items-center gap-2 rounded-lg bg-white/70 p-2 text-sm">
+          <span className="text-slate-500 line-through">{pointLabel(previous)}</span>
+          <span className="text-amber-600" aria-hidden="true">→</span>
+          <span className="font-semibold text-slate-900">{pointLabel(current)}</span>
+        </div>
+
+        {current.reason && (
+          <p className="mt-2 text-sm text-slate-600">
+            <span className="font-semibold text-slate-700">Why:</span> {current.reason}
           </p>
         )}
+
+        {dispatchButtons}
       </div>
     )
   } else {
-    // Version 1: plain plan.
     body = (
-      <div className="mt-2 text-base text-gray-800">
-        <p>
-          <span className="font-semibold">Version {current.version}</span> ·{' '}
-          {current.responder} from {current.from_point?.name}
-        </p>
-        <p className="mt-1">ETA: {etaLabel(current.eta_min)}</p>
+      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center justify-between">
+          <span className="tt-chip bg-slate-200 text-slate-600">
+            Version {current.version}
+          </span>
+          <ResponderBadge responder={current.responder} />
+        </div>
+        <div className="mt-3 flex items-center gap-2 text-base">
+          <span className="text-slate-500">📍 from</span>
+          <span className="font-semibold text-slate-900">
+            {current.from_point?.name ?? 'unknown start'}
+          </span>
+          <span className="ml-auto rounded-md bg-blue-600 px-2 py-0.5 text-sm font-semibold text-white">
+            {etaLabel(current.eta_min)}
+          </span>
+        </div>
         {current.reason && (
-          <p className="mt-2 text-sm">
-            <span className="font-semibold">Reason:</span> {current.reason}
+          <p className="mt-2 text-sm text-slate-600">
+            <span className="font-semibold text-slate-700">Why:</span> {current.reason}
           </p>
         )}
       </div>
@@ -347,21 +397,23 @@ function PlanPanel({
     selectedCase?.location_status === 'confirmed' ? 'Change location' : 'Set location'
 
   return (
-    <section className="rounded-lg border border-gray-300 bg-white p-4">
+    <section className="tt-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-gray-800">Plan</h2>
+        <h2 className="tt-title flex items-center gap-2">
+          <span aria-hidden="true">🧭</span> Plan
+        </h2>
         {selectedCase && (
           <button
             type="button"
             onClick={() => onToggleSetLocation?.()}
             aria-pressed={settingLocation}
-            className={`rounded px-2 py-1 text-sm font-medium ${
+            className={`rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors ${
               settingLocation
                 ? 'bg-blue-600 text-white'
-                : 'border border-gray-400 text-gray-700 hover:bg-gray-50'
+                : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            {settingLocation ? 'Cancel' : locationButtonLabel}
+            {settingLocation ? '✕ Cancel' : `📍 ${locationButtonLabel}`}
           </button>
         )}
       </div>

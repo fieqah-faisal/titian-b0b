@@ -129,17 +129,17 @@ function PasteBox({ usingMock = false, onPasteSubmitted }) {
     isFirebaseConfigured && !submitting && (text.trim().length > 0 || imageFile)
 
   return (
-    <section className="rounded-lg border border-gray-300 bg-white p-4">
+    <section className="tt-card p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-gray-800">Paste a report</h2>
+        <h2 className="tt-title flex items-center gap-2">
+          <span aria-hidden="true">📝</span> New report
+        </h2>
         {usingMock && (
-          <span className="rounded bg-yellow-100 px-2 py-0.5 text-sm font-medium text-yellow-800">
-            mock data
-          </span>
+          <span className="tt-chip bg-amber-100 text-amber-800">mock</span>
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-2 flex flex-col gap-2">
+      <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2.5">
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -147,52 +147,61 @@ function PasteBox({ usingMock = false, onPasteSubmitted }) {
           onDrop={handleDrop}
           onDragOver={(e) => e.preventDefault()}
           rows={3}
-          placeholder="Paste WhatsApp text here… (Ctrl+V or drop an image too)"
-          className="w-full resize-y rounded border border-gray-300 p-2 text-base"
+          placeholder="Paste a WhatsApp message… or Ctrl+V / drop a screenshot"
+          className="tt-input resize-y"
         />
 
+        {previewUrl ? (
+          <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2">
+            <img
+              src={previewUrl}
+              alt="Attached preview"
+              className="h-14 w-14 rounded-md border border-slate-200 object-cover"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-slate-700">
+                Image attached
+              </p>
+              <button
+                type="button"
+                onClick={clearImage}
+                className="text-sm font-medium text-red-600 hover:underline"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-500 hover:border-slate-400 hover:text-slate-700"
+          >
+            <span aria-hidden="true">📎</span> Attach a screenshot
+          </button>
+        )}
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
           onChange={(e) => setImage(e.target.files?.[0])}
-          className="text-sm text-gray-600"
+          className="hidden"
         />
 
-        {previewUrl && (
-          <div className="flex items-center gap-2">
-            <img
-              src={previewUrl}
-              alt="Attached preview"
-              className="h-16 w-16 rounded border border-gray-300 object-cover"
-            />
-            <button
-              type="button"
-              onClick={clearImage}
-              className="text-sm text-gray-600 underline"
-            >
-              Remove image
-            </button>
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="self-start rounded bg-blue-600 px-3 py-1.5 text-base font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
-        >
-          {submitting ? 'Sending…' : 'Submit'}
+        <button type="submit" disabled={!canSubmit} className="tt-btn-primary w-full">
+          {submitting ? 'Sending…' : 'Send to Titian Agent'}
         </button>
 
         {!isFirebaseConfigured && (
-          <p className="text-sm font-medium text-gray-500">Firebase not connected</p>
+          <p className="tt-meta">Firebase not connected</p>
         )}
         {status && (
           <p
-            className={`text-sm font-medium ${
+            className={`flex items-center gap-1.5 text-sm font-medium ${
               status.type === 'ok' ? 'text-green-700' : 'text-red-700'
             }`}
           >
+            <span aria-hidden="true">{status.type === 'ok' ? '✓' : '⚠'}</span>
             {status.message}
           </p>
         )}
