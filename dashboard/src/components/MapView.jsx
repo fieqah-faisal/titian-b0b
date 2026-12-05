@@ -235,20 +235,26 @@ function PlanLayer({ selectedCase }) {
 
   const latlngs = pathToLatLngs(plan?.path)
   const from = plan?.from_point
+  // A "none" responder has no usable route, so don't draw a route line or a
+  // "rescuer starts here" from_point pin — there is no approach to anchor it.
+  const hasRoute = plan != null && plan.responder !== 'none'
 
   return (
     <>
       {fading && fading.latlngs.length > 1 && (
         <Polyline positions={fading.latlngs} pathOptions={FADED_PLAN_STYLE} />
       )}
-      {latlngs.length > 1 && (
+      {hasRoute && latlngs.length > 1 && (
         <Polyline positions={latlngs} pathOptions={currentPlanStyle(plan.responder)} />
       )}
-      {from && typeof from.lat === 'number' && typeof from.lon === 'number' && (
-        <Marker position={[from.lat, from.lon]} icon={fromPointIcon}>
-          <Tooltip>{from.name ?? 'Start'}</Tooltip>
-        </Marker>
-      )}
+      {hasRoute &&
+        from &&
+        typeof from.lat === 'number' &&
+        typeof from.lon === 'number' && (
+          <Marker position={[from.lat, from.lon]} icon={fromPointIcon}>
+            <Tooltip>{from.name ?? 'Start'}</Tooltip>
+          </Marker>
+        )}
     </>
   )
 }
