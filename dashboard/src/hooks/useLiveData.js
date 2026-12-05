@@ -77,6 +77,7 @@ const MOCK_SNAPSHOT = {
   log: MOCK_LOG.slice(0, 20),
   messages: mockMessages,
   roads: roadsToMap(mockRoads),
+  roadDocs: mockRoads,
 }
 
 // Force mock data when VITE_USE_MOCK=true, even if Firebase is configured.
@@ -95,6 +96,7 @@ export function useLiveData() {
           log: [],
           messages: [],
           roads: {},
+          roadDocs: [],
         },
   )
 
@@ -108,9 +110,14 @@ export function useLiveData() {
     // Roads are real entities, so we always read them live from Firestore —
     // even in mock mode, where everything else comes from mock data.
     unsubscribers.push(
-      onSnapshot(collection(db, 'roads'), (snap) =>
-        setData((prev) => ({ ...prev, roads: roadsToMap(docs(snap)) })),
-      ),
+      onSnapshot(collection(db, 'roads'), (snap) => {
+        const roadDocs = docs(snap)
+        setData((prev) => ({
+          ...prev,
+          roads: roadsToMap(roadDocs),
+          roadDocs,
+        }))
+      }),
     )
 
     if (useMock) {

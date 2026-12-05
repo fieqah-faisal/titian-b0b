@@ -101,7 +101,7 @@ function WarningBar() {
     : null
 
   const toggle = (
-    <label className="ml-auto flex flex-shrink-0 cursor-pointer items-center gap-2 text-sm font-medium select-none">
+    <label className="ml-auto flex flex-shrink-0 cursor-pointer items-center gap-2 text-base font-medium select-none">
       <span>Demo replay</span>
       <span className="relative inline-block h-6 w-11">
         <input
@@ -121,7 +121,7 @@ function WarningBar() {
       className={`flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3 text-base text-white ${barStyle}`}
     >
       {demo && (
-        <span className="rounded bg-yellow-400 px-2 py-0.5 text-sm font-bold text-gray-900">
+        <span className="rounded bg-yellow-400 px-2 py-0.5 text-base font-bold text-gray-900">
           DEMO REPLAY
         </span>
       )}
@@ -138,22 +138,19 @@ function WarningBar() {
             <span>No active warnings for {REGION}</span>
           )}
 
-          {river && (
-            <span>
-              <span className="font-semibold">River:</span>{' '}
-              {river.allNormal ? (
-                'Selangor rivers: normal'
-              ) : (
-                <>
-                  {river.station.station_name} —{' '}
-                  <span className="font-semibold">{river.indicator}</span>
-                  {river.station.water_level_trend
-                    ? ` (${String(river.station.water_level_trend).toLowerCase()})`
-                    : ''}
-                </>
-              )}
-            </span>
-          )}
+          {river &&
+            (river.allNormal ? (
+              <span>Selangor rivers: normal</span>
+            ) : (
+              <span>
+                <span className="font-semibold">River:</span>{' '}
+                {river.station.station_name} —{' '}
+                <span className="font-semibold">{river.indicator}</span>
+                {river.station.water_level_trend
+                  ? ` (${String(river.station.water_level_trend).toLowerCase()})`
+                  : ''}
+              </span>
+            ))}
         </>
       )}
 

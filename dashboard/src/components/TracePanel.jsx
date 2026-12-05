@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { humanizeRoadIds } from '../lib/display'
+import { useRoadNames } from '../hooks/useRoadNames'
 
 const ACTOR_LABELS = {
   agent: 'Titian Agent',
@@ -24,7 +26,8 @@ function actorLabel(actor) {
   return ACTOR_LABELS[actor] ?? actor ?? 'System'
 }
 
-function TracePanel({ log = [] }) {
+function TracePanel({ log = [], loading = false }) {
+  const roadNames = useRoadNames()
   // Track which ids we've already shown, and which are currently highlighted.
   const seenRef = useRef(null)
   const [highlighted, setHighlighted] = useState(() => new Set())
@@ -65,7 +68,9 @@ function TracePanel({ log = [] }) {
     <section className="flex-1 rounded-lg border border-gray-300 bg-white p-4">
       <h2 className="text-base font-semibold text-gray-800">Trace</h2>
 
-      {log.length === 0 ? (
+      {loading && log.length === 0 ? (
+        <p className="mt-2 text-base text-gray-500">Loading activity…</p>
+      ) : log.length === 0 ? (
         <p className="mt-2 text-base text-gray-500">No activity yet.</p>
       ) : (
         <ul className="mt-3 flex flex-col gap-1 font-mono text-base">
@@ -78,7 +83,7 @@ function TracePanel({ log = [] }) {
             >
               <span className="text-gray-800">
                 <span className="font-semibold">{actorLabel(entry.actor)}:</span>{' '}
-                {entry.summary}
+                {humanizeRoadIds(entry.summary, roadNames)}
               </span>
               <span className="flex-shrink-0 text-sm text-gray-400">
                 {formatTime(entry.time)}
