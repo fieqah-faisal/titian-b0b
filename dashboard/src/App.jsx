@@ -14,6 +14,8 @@ const PASTE_SELECT_WINDOW_MS = 30_000
 function App() {
   const { cases, log, messages, roads, usingMock } = useLiveData()
   const [selectedCaseId, setSelectedCaseId] = useState(null)
+  // "Set location" mode: while on, map clicks set the selected case's location.
+  const [settingLocation, setSettingLocation] = useState(false)
 
   // Timestamp (ms) of the most recent paste submission, or 0 if none.
   const lastPasteAtRef = useRef(0)
@@ -73,6 +75,11 @@ function App() {
   // Resolve the selected case; fall back to null if the id is gone.
   const selectedCase = cases.find((c) => c.id === selectedCaseId) ?? null
 
+  // Leaving/changing the selected case cancels an in-progress "set location".
+  useEffect(() => {
+    setSettingLocation(false)
+  }, [selectedCaseId])
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50 text-base text-gray-900">
       <WarningBar />
@@ -91,12 +98,24 @@ function App() {
 
         {/* Centre */}
         <main className="min-w-0 flex-1 p-4">
-          <MapView cases={cases} roads={roads} selectedCase={selectedCase} />
+          <MapView
+            cases={cases}
+            roads={roads}
+            selectedCase={selectedCase}
+            usingMock={usingMock}
+            settingLocation={settingLocation}
+            onLocationModeDone={() => setSettingLocation(false)}
+          />
         </main>
 
         {/* Right column */}
         <aside className="flex w-[340px] flex-shrink-0 flex-col gap-4 overflow-y-auto border-l border-gray-300 p-4">
-          <PlanPanel selectedCase={selectedCase} usingMock={usingMock} />
+          <PlanPanel
+            selectedCase={selectedCase}
+            usingMock={usingMock}
+            settingLocation={settingLocation}
+            onToggleSetLocation={() => setSettingLocation((v) => !v)}
+          />
           <TracePanel log={log} />
         </aside>
       </div>

@@ -9,6 +9,7 @@ import {
   Tooltip,
   Popup,
   useMap,
+  useMapEvents,
 } from 'react-leaflet'
 import L from 'leaflet'
 import {
@@ -17,8 +18,12 @@ import {
   doc,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+
+// First 40 chars of a case summary, for log lines.
+const shortSummary = (s) => (s ?? '').slice(0, 40)
 
 // Invisible fat stroke drawn on top of the roads so they're easy to click.
 const ROAD_HIT_STYLE = { weight: 14, opacity: 0 }
@@ -218,6 +223,25 @@ function PlanLayer({ selectedCase }) {
   )
 }
 
+// While "set location" mode is on, a map click (anywhere not on a candidate)
+// reports the clicked point; Esc cancels.
+function LocationClickHandler({ active, onPick, onCancel }) {
+  useMapEvents({
+    click: (e) => {
+      if (active) onPick({ lat: e.latlng.lat, lon: e.latlng.lng })
+    },
+  })
+  useEffect(() => {
+    if (!active) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') onCancel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active, onCancel])
+  return null
+}
+
 // Imperative camera move when the selected case changes:
 //   - uncertain case -> fit the bounds of all its candidate circles
 //   - otherwise       -> flyTo its confirmed/located point
@@ -248,13 +272,22 @@ function FlyToSelected({ selectedCase }) {
   return null
 }
 
-function MapView({ cases = [], roads = {}, selectedCase = null }) {
+function MapView({
+  cases = [],
+  roads = {},
+  selectedCase = null,
+  usingMock = false,
+  settingLocation = false,
+  onLocationModeDone,
+}) {
   const [roadsGeo, setRoadsGeo] = useState(null)
   const [floodGeo, setFloodGeo] = useState(null)
   const [points, setPoints] = useState(null)
   // The road whose popup is open: { road_id, name, position: [lat, lon] }.
   const [activeRoad, setActiveRoad] = useState(null)
   const [busy, setBusy] = useState(false)
+  // Transient toast, e.g. "Mock mode: not saved".
+  const [toast, setToast] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -339,12 +372,69 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
 
   const activeClosed = activeRoad ? roads[activeRoad.road_id] === 'closed' : false
 
+  // Flash a toast for a couple of seconds.
+  const flashToast = (message) => {
+    setToast(message)
+    setTimeout(() => setToast(null), 2500)
+  }
+
+  // Confirm the selected case's location from a picked {lat, lon}.
+  const setCaseLocation = async ({ lat, lon }) => {
+    if (!settingLocation || !selectedCase?.id || busy) return
+
+    // In mock mode the case id isn't in Firestore; don't write.
+    if (usingMock) {
+      flashToast('Mock mode: not saved')
+      onLocationModeDone?.()
+      return
+    }
+    if (!db) {
+      onLocationModeDone?.()
+      return
+    }
+
+    setBusy(true)
+    try {
+      await updateDoc(doc(db, 'cases', selectedCase.id), {
+        location: { lat, lon },
+        location_status: 'confirmed',
+        updated_at: serverTimestamp(),
+      })
+      await addDoc(collection(db, 'log'), {
+        time: serverTimestamp(),
+        case_id: selectedCase.id,
+        actor: 'coordinator',
+        tool: 'confirm_location',
+        summary: `Location confirmed for ${shortSummary(selectedCase.summary_en)}`,
+      })
+    } catch {
+      flashToast('Could not save location')
+    } finally {
+      setBusy(false)
+      onLocationModeDone?.()
+    }
+  }
+
   return (
-    <div className="h-full w-full overflow-hidden rounded-lg border border-gray-300">
+    <div className="relative h-full w-full overflow-hidden rounded-lg border border-gray-300">
+      {/* Set-location banner */}
+      {settingLocation && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] bg-blue-600/95 px-4 py-2 text-center text-base font-medium text-white">
+          Click the map to set this case's location. Esc to cancel
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2 rounded bg-yellow-100 px-3 py-1 text-sm font-medium text-yellow-800 shadow">
+          {toast}
+        </div>
+      )}
+
       <MapContainer
         center={center}
         zoom={FALLBACK_ZOOM}
-        className="h-full w-full"
+        className={`h-full w-full ${settingLocation ? 'cursor-crosshair' : ''}`}
         style={{ height: '100%', width: '100%' }}
       >
         <TileLayer
@@ -411,6 +501,18 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
                   center={[cand.lat, cand.lon]}
                   radius={120}
                   pathOptions={circleStyle}
+                  eventHandlers={
+                    settingLocation && isSelected
+                      ? {
+                          click: (e) => {
+                            // Use this candidate's coords, not the raw click,
+                            // and don't let the map-click handler also fire.
+                            L.DomEvent.stopPropagation(e)
+                            setCaseLocation({ lat: cand.lat, lon: cand.lon })
+                          },
+                        }
+                      : undefined
+                  }
                 />,
                 <Marker
                   key={`${c.id}-cand-${i}-mark`}
@@ -455,8 +557,9 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
 
         {/* Invisible fat hit layer, rendered last so it is the top-most
             clickable layer — above the flood area and the route lines — making
-            roads easy to click. */}
-        {roadsGeo && db && (
+            roads easy to click. Disabled while setting a location, so a map
+            click sets the location instead of closing a road. */}
+        {roadsGeo && db && !settingLocation && (
           <GeoJSON
             key="roads-hit"
             data={roadsGeo}
@@ -464,6 +567,13 @@ function MapView({ cases = [], roads = {}, selectedCase = null }) {
             onEachFeature={onEachRoadHit}
           />
         )}
+
+        {/* Map-click + Esc handling while setting a location */}
+        <LocationClickHandler
+          active={settingLocation}
+          onPick={setCaseLocation}
+          onCancel={() => onLocationModeDone?.()}
+        />
 
         <FlyToSelected selectedCase={selectedCase} />
       </MapContainer>

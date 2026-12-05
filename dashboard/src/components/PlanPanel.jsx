@@ -19,7 +19,12 @@ function pointLabel(plan) {
   return `${name}, ${etaLabel(plan.eta_min)}`
 }
 
-function PlanPanel({ selectedCase = null, usingMock = false }) {
+function PlanPanel({
+  selectedCase = null,
+  usingMock = false,
+  settingLocation = false,
+  onToggleSetLocation,
+}) {
   const current = selectedCase?.current_plan ?? null
   const previous = selectedCase?.previous_plan ?? null
 
@@ -224,9 +229,28 @@ function PlanPanel({ selectedCase = null, usingMock = false }) {
     )
   }
 
+  const locationButtonLabel =
+    selectedCase?.location_status === 'confirmed' ? 'Change location' : 'Set location'
+
   return (
     <section className="rounded-lg border border-gray-300 bg-white p-4">
-      <h2 className="text-base font-semibold text-gray-800">Plan</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-gray-800">Plan</h2>
+        {selectedCase && (
+          <button
+            type="button"
+            onClick={() => onToggleSetLocation?.()}
+            aria-pressed={settingLocation}
+            className={`rounded px-2 py-1 text-sm font-medium ${
+              settingLocation
+                ? 'bg-blue-600 text-white'
+                : 'border border-gray-400 text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            {settingLocation ? 'Cancel' : locationButtonLabel}
+          </button>
+        )}
+      </div>
       {body}
     </section>
   )
