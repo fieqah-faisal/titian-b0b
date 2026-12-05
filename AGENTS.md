@@ -42,7 +42,7 @@ reports/{auto-id}  (written by dashboard paste and bot, read by backend)
 
   text: string | null
 
-  image_b64: string | null  (jpeg, max 800 px, under 900 KB)
+  image_b64: string | null  (jpeg, max 800 px, under 900 KB; base64 only, no data: prefix)
 
   location: {lat, lon} | null
 
