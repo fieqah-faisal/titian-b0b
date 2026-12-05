@@ -157,3 +157,13 @@ log/{auto-id}  (written by backend, and by dashboard for approvals; read by dash
 - flood_area.geojson (one polygon), points.json ({"staging": [{name, lat, lon}], "launch": [{name, lat, lon}]}), demo_roads.json ({"bridge": [road_id], "second_approach": [road_id]}), weather_warning.json, flood_warning.json: Person C
 
 - The dashboard reads copies of these from dashboard/public/data/ (everything except the .graphml).
+
+## Routing decisions
+
+- Plan only when location_status is "confirmed" or "located". "uncertain" or "unknown" means no plan and status stays needs_info. Never route to a candidate — a candidate must be confirmed (location_status "confirmed") first.
+
+- Replan on ANY roads/ document change, including dashboard tap-to-close/reopen (set_by "coordinator" | "judge" | "field").
+
+- Boat responder only when no vehicle path exists over usable roads; otherwise vehicle.
+
+- demo_roads.json lists each approach as the full chain of road_ids from roads.geojson, e.g. {"bridge": [road_id, ...], "second_approach": [road_id, ...]}. road_ids must match roads.geojson exactly.
