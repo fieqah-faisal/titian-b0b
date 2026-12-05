@@ -22,7 +22,7 @@ export const mockCases = [
       { name: 'Surau Jalan Anggerik', lat: 3.0472, lon: 101.5361 },
     ],
     trust: {
-      score: 62,
+      score: 0.62,
       signals: [
         { label: 'Shared live location earlier', effect: '+' },
         { label: 'Landmark matches map', effect: '+' },
@@ -50,7 +50,7 @@ export const mockCases = [
     location_status: 'located',
     candidates: [],
     trust: {
-      score: 25,
+      score: 0.25,
       signals: [
         { label: 'New sender, first message', effect: '-' },
         { label: 'Location far from reported landmark', effect: '-' },
@@ -78,7 +78,7 @@ export const mockCases = [
     location_status: 'confirmed',
     candidates: [],
     trust: {
-      score: 88,
+      score: 0.88,
       signals: [
         { label: 'Confirmed by field responder', effect: '+' },
         { label: 'Photo matches location', effect: '+' },
@@ -152,7 +152,7 @@ export const mockLog = [
     case_id: 'case-2',
     actor: 'agent',
     tool: 'trust_score',
-    summary: 'Scored new case at 25: new sender, location far from landmark.',
+    summary: 'Scored new case at 0.25: new sender, location far from landmark.',
   },
   {
     id: 'log-3',

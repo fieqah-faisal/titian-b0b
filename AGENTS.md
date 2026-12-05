@@ -76,7 +76,7 @@ cases/{auto-id}  (written by backend; dashboard may set status, dispatched_at an
 
   candidates: array of {name, lat, lon}
 
-  trust: {score: number, signals: array of {label, effect: "+" | "-"}}
+  trust: {score: number (0-1 float), signals: array of {label, effect: "+" | "-"}}  (dashboard badge: >=0.6 trusted, 0.3-0.6 verify by call, <0.3 held)
 
   status: "new" | "needs_info" | "ready" | "dispatched" | "rescued" | "handed_to_999" | "closed"
 

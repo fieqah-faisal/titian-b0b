@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { byNewest } from '../lib/time'
 
-// Trust badge tier from a case's trust object. A missing trust field, a null
-// score, or no signals all count as "not scored" (grey), not Held — even if a
-// numeric score is present without any signals.
+// Trust badge tier from a case's trust object. trust.score is a 0–1 float
+// (per the data contract): >= 0.6 trusted, 0.3–0.6 verify by call, < 0.3 held.
+// A missing trust field, a null score, or no signals all count as "not scored"
+// (grey), even if a numeric score is present without any signals.
 function trustBadge(trust) {
   const score = trust?.score
   const signals = trust?.signals
@@ -16,10 +17,10 @@ function trustBadge(trust) {
   if (notScored) {
     return { label: 'Not scored', className: 'bg-gray-100 text-gray-500' }
   }
-  if (score >= 60) {
+  if (score >= 0.6) {
     return { label: 'Trusted', className: 'bg-green-100 text-green-800' }
   }
-  if (score >= 30) {
+  if (score >= 0.3) {
     return { label: 'Verify by call', className: 'bg-amber-100 text-amber-800' }
   }
   return { label: 'Held', className: 'bg-red-100 text-red-800' }
@@ -65,7 +66,11 @@ function CaseCard({ case: c, selected, onSelect }) {
             setShowSignals((v) => !v)
           }}
           aria-expanded={showSignals}
-          title={typeof score === 'number' ? `Trust score ${score}` : 'No trust score'}
+          title={
+            typeof score === 'number'
+              ? `Trust score ${Math.round(score * 100)}%`
+              : 'No trust score'
+          }
           className={`flex-shrink-0 rounded px-2 py-0.5 text-sm font-medium ${badge.className}`}
         >
           {badge.label}
