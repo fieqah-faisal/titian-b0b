@@ -112,6 +112,7 @@ function App() {
         <aside className="flex w-[340px] flex-shrink-0 flex-col gap-4 overflow-y-auto border-l border-gray-300 p-4">
           <PlanPanel
             selectedCase={selectedCase}
+            messages={messages}
             usingMock={usingMock}
             settingLocation={settingLocation}
             onToggleSetLocation={() => setSettingLocation((v) => !v)}

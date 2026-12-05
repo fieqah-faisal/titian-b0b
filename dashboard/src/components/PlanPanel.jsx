@@ -19,8 +19,122 @@ function pointLabel(plan) {
   return `${name}, ${etaLabel(plan.eta_min)}`
 }
 
+const shortText = (s) => (s ?? '').slice(0, 40)
+
+// Waiting messages for the selected case: editable text, then approve/send.
+function MessagesSection({ selectedCase, messages = [], usingMock }) {
+  // Edited text per message id (falls back to the message's own text).
+  const [drafts, setDrafts] = useState({})
+  const [busyId, setBusyId] = useState(null)
+  const [toast, setToast] = useState(null)
+
+  if (!selectedCase) return null
+
+  const waiting = messages.filter(
+    (m) => m.status === 'waiting' && m.case_id === selectedCase.id,
+  )
+
+  const flash = (type, message) => {
+    setToast({ type, message })
+    setTimeout(() => setToast(null), 2500)
+  }
+
+  const draftFor = (m) => drafts[m.id] ?? m.text ?? ''
+
+  const approve = async (m) => {
+    if (busyId) return
+    const text = draftFor(m).trim()
+    if (!text) return
+
+    // chat_id set -> bot sends; null -> coordinator sent it by phone.
+    const nextStatus = m.chat_id ? 'approved' : 'sent_by_phone'
+
+    if (usingMock) {
+      flash('mock', 'Mock mode: not saved')
+      return
+    }
+    if (!db) return
+
+    setBusyId(m.id)
+    try {
+      await updateDoc(doc(db, 'messages', m.id), {
+        status: nextStatus,
+        text,
+      })
+      await addDoc(collection(db, 'log'), {
+        time: serverTimestamp(),
+        case_id: selectedCase.id,
+        actor: 'coordinator',
+        tool: 'approve_message',
+        summary: `Approved message: ${shortText(text)}`,
+      })
+    } catch {
+      flash('error', 'Could not save. Try again.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-gray-200 pt-3">
+      <h3 className="text-base font-semibold text-gray-800">Messages to send</h3>
+
+      {waiting.length === 0 ? (
+        <p className="mt-1 text-sm text-gray-500">No messages waiting.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-3">
+          {waiting.map((m) => {
+            const byPhone = !m.chat_id
+            return (
+              <li key={m.id} className="rounded border border-gray-200 p-2">
+                <div className="flex items-center justify-between text-sm text-gray-500">
+                  <span className="uppercase">{m.language}</span>
+                  <span>{byPhone ? 'no chat — phone' : 'via bot'}</span>
+                </div>
+                <textarea
+                  value={draftFor(m)}
+                  onChange={(e) =>
+                    setDrafts((d) => ({ ...d, [m.id]: e.target.value }))
+                  }
+                  rows={3}
+                  className="mt-1 w-full resize-y rounded border border-gray-300 p-2 text-base"
+                />
+                <button
+                  type="button"
+                  onClick={() => approve(m)}
+                  disabled={!draftFor(m).trim() || busyId === m.id}
+                  className="mt-1 rounded bg-blue-600 px-3 py-1.5 text-base font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
+                >
+                  {busyId === m.id
+                    ? 'Saving…'
+                    : byPhone
+                      ? 'Mark sent by phone'
+                      : 'Approve and send'}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {toast && (
+        <p
+          className={`mt-2 inline-block rounded px-2 py-0.5 text-sm font-medium ${
+            toast.type === 'mock'
+              ? 'bg-yellow-100 text-yellow-800'
+              : 'text-red-700'
+          }`}
+        >
+          {toast.message}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function PlanPanel({
   selectedCase = null,
+  messages = [],
   usingMock = false,
   settingLocation = false,
   onToggleSetLocation,
@@ -252,6 +366,12 @@ function PlanPanel({
         )}
       </div>
       {body}
+
+      <MessagesSection
+        selectedCase={selectedCase}
+        messages={messages}
+        usingMock={usingMock}
+      />
     </section>
   )
 }
