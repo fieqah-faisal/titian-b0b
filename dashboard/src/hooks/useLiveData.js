@@ -23,6 +23,25 @@ function roadsToMap(roads) {
   return map
 }
 
+// Milliseconds for a log entry's `time`. Supports Date (mock), Firestore
+// Timestamp (toMillis), and a null/unresolved serverTimestamp (treated as now
+// so a just-written entry sorts to the top until the server value arrives).
+function logMillis(entry) {
+  const t = entry?.time
+  if (!t) return Date.now()
+  if (typeof t.toMillis === 'function') return t.toMillis()
+  if (t instanceof Date) return t.getTime()
+  const parsed = new Date(t).getTime()
+  return Number.isNaN(parsed) ? Date.now() : parsed
+}
+
+// Merge two log arrays, newest first, de-duplicated by id, capped at 20.
+function mergeLog(a, b) {
+  const byId = new Map()
+  for (const e of [...a, ...b]) byId.set(e.id, e)
+  return [...byId.values()].sort((x, y) => logMillis(y) - logMillis(x)).slice(0, 20)
+}
+
 // Given all plans and the cases, attach the current and previous plan version
 // to each case. Plans are sorted by version in the browser (no Firestore index
 // needed). current = the plan whose id is case.current_plan_id; previous = the
@@ -47,11 +66,15 @@ function attachPlans(cases, plans) {
   })
 }
 
+// Mock log, newest first. Kept separately so mock mode can merge live log
+// entries (e.g. road taps) on top of it.
+const MOCK_LOG = [...mockLog].sort((a, b) => logMillis(b) - logMillis(a))
+
 const MOCK_SNAPSHOT = {
   loading: false,
   usingMock: true,
   cases: attachPlans(mockCases, mockPlans),
-  log: [...mockLog].sort((a, b) => b.time - a.time).slice(0, 20),
+  log: MOCK_LOG.slice(0, 20),
   messages: mockMessages,
   roads: roadsToMap(mockRoads),
 }
@@ -90,9 +113,18 @@ export function useLiveData() {
       ),
     )
 
-    // In mock mode, cases/plans/log/messages stay from the mock snapshot; only
-    // the roads listener above runs.
-    if (!useMock) {
+    if (useMock) {
+      // Cases/plans/messages stay from the mock snapshot. The log, however,
+      // merges live entries (e.g. road taps) on top of the mock log so they
+      // show up immediately.
+      unsubscribers.push(
+        onSnapshot(
+          query(collection(db, 'log'), orderBy('time', 'desc'), limit(20)),
+          (snap) =>
+            setData((prev) => ({ ...prev, log: mergeLog(MOCK_LOG, docs(snap)) })),
+        ),
+      )
+    } else {
       // Raw snapshot holders; recombined whenever either updates.
       let rawCases = []
       let rawPlans = []
