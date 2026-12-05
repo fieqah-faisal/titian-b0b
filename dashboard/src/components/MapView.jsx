@@ -21,7 +21,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import { COLORS, roadDisplayName } from '../lib/display'
+import { COLORS, roadDisplayName, isCandidateMode } from '../lib/display'
 
 // Case summary text for log lines (full text; the trace wraps and scrolls).
 const caseSummaryForLog = (s) => (s ?? '').trim()
@@ -303,7 +303,7 @@ function FlyToSelected({ selectedCase }) {
   useEffect(() => {
     if (!selectedCase) return
 
-    if (selectedCase.location_status === 'uncertain') {
+    if (isCandidateMode(selectedCase)) {
       const pts = (selectedCase.candidates ?? [])
         .filter((c) => typeof c.lat === 'number' && typeof c.lon === 'number')
         .map((c) => [c.lat, c.lon])
@@ -568,7 +568,7 @@ function MapView({
             The selected case's circles are thicker and fully opaque; other
             cases' circles are fainter. */}
         {cases
-          .filter((c) => c.location_status === 'uncertain')
+          .filter((c) => isCandidateMode(c))
           .flatMap((c) => {
             const isSelected = c.id === selectedCase?.id
             const circleStyle = isSelected

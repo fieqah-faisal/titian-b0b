@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { byNewest } from '../lib/time'
+import { isCandidateMode } from '../lib/display'
 
 // Trust badge tier from a case's trust object. trust.score is a 0–1 float
 // (per the data contract): >= 0.6 trusted, 0.3–0.6 verify by call, < 0.3 held.
@@ -149,10 +150,9 @@ function CaseCard({ case: c, selected, onSelect }) {
         </div>
 
         <p className="mt-2 text-sm">
-          {c.location_status === 'uncertain' ? (
+          {isCandidateMode(c) ? (
             <span className="font-medium text-amber-700">
               📍 Location unconfirmed — {c.candidates?.length ?? 0} possible
-              spot{(c.candidates?.length ?? 0) === 1 ? '' : 's'}
             </span>
           ) : (
             <span className="text-slate-500">📍 {c.location_status}</span>

@@ -13,6 +13,23 @@ export function roadDisplayName(name) {
   return trimmed || 'Unnamed road'
 }
 
+// A case has a usable confirmed/located point.
+export function hasLocation(c) {
+  const loc = c?.location
+  return !!loc && typeof loc.lat === 'number' && typeof loc.lon === 'number'
+}
+
+// Candidate-mode: show candidate circles instead of a single pin. True for
+// 'uncertain', and for 'located' when the backend has candidates but hasn't
+// written a confirmed location yet (location stays null until a coordinator
+// confirms). Either way, treat it as "location unconfirmed".
+export function isCandidateMode(c) {
+  if (!c) return false
+  if (c.location_status === 'uncertain') return true
+  if (c.location_status === 'located' && !hasLocation(c)) return true
+  return false
+}
+
 // A road_id looks like digits_digits, e.g. "33350442_7780782394".
 const ROAD_ID_RE = /\b(\d+_\d+)\b/g
 
