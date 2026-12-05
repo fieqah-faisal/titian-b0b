@@ -85,6 +85,14 @@ def build_parser() -> argparse.ArgumentParser:
         "watch-roads",
         help="Run the replan loop: watch roads/ and replan affected open cases.",
     )
+    sub.add_parser(
+        "score-trust",
+        help="Compute and write a real trust score for every active case.",
+    )
+    sub.add_parser(
+        "dedup",
+        help="Detect duplicate cases and merge each into its canonical case.",
+    )
     return parser
 
 
@@ -217,6 +225,33 @@ def _cmd_watch_roads(config: Any) -> int:
         return 0
 
 
+def _cmd_score_trust(config: Any) -> int:
+    """Compute and write real trust scores for all active cases (priority 4a)."""
+    from backend.enrich import score_all_cases
+    from backend.firebase_client import get_firestore_client
+
+    db = get_firestore_client(config)
+    n = score_all_cases(db)
+    print(f"score-trust: scored {n} active case(s).")
+    return 0
+
+
+def _cmd_dedup(config: Any) -> int:
+    """Detect and merge duplicate cases (priority 4b)."""
+    from backend.enrich import dedup_cases
+    from backend.firebase_client import get_firestore_client
+
+    db = get_firestore_client(config)
+    links = dedup_cases(db)
+    if not links:
+        print("dedup: no duplicates found.")
+        return 0
+    for dup_id, canon_id in links:
+        print(f"dedup: {dup_id} merged into {canon_id}")
+    print(f"dedup: done. {len(links)} duplicate(s) merged.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments, load config (fail-fast), and dispatch the command."""
     argv = sys.argv[1:] if argv is None else argv
@@ -244,6 +279,10 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_plan(config)
     if args.command == "watch-roads":
         return _cmd_watch_roads(config)
+    if args.command == "score-trust":
+        return _cmd_score_trust(config)
+    if args.command == "dedup":
+        return _cmd_dedup(config)
 
     # argparse with required=True should prevent reaching here.
     parser.error(f"unknown command: {args.command!r}")
