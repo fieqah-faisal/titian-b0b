@@ -56,22 +56,27 @@ const MOCK_SNAPSHOT = {
   roads: roadsToMap(mockRoads),
 }
 
+// Force mock data when VITE_USE_MOCK=true, even if Firebase is configured.
+const forceMock = import.meta.env.VITE_USE_MOCK === 'true'
+// Use mock data when forced, or when Firebase isn't configured at all.
+const useMock = forceMock || !isFirebaseConfigured
+
 export function useLiveData() {
   const [data, setData] = useState(() =>
-    isFirebaseConfigured
-      ? {
+    useMock
+      ? MOCK_SNAPSHOT
+      : {
           loading: true,
           usingMock: false,
           cases: [],
           log: [],
           messages: [],
           roads: {},
-        }
-      : MOCK_SNAPSHOT,
+        },
   )
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !db) return undefined
+    if (useMock || !db) return undefined
 
     // Raw snapshot holders; recombined whenever any of them updates.
     let rawCases = []
