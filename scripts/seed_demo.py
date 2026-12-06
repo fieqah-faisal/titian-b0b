@@ -78,7 +78,20 @@ def seed_hero(db, demo: dict) -> None:
             "location": {"lat": loc["lat"], "lon": loc["lon"]},
             "location_status": "confirmed",
             "candidates": [],
-            "trust": {"score": None, "signals": []},
+            # Populated so the dashboard trust badge renders a tier (not the
+            # grey "Not scored" chip, which shows when score is null OR signals
+            # is empty). Contract: score is a float 0-1 (>=0.6 green "Trusted",
+            # 0.3-0.6 amber "Verify by call", <0.3 red "Held"); signals is a
+            # non-empty array of {label, effect: "+"|"-"}. Adjust the score/
+            # signals to fit the demo story.
+            "trust": {
+                "score": 0.88,
+                "signals": [
+                    {"label": "Landmark matches map (surau)", "effect": "+"},
+                    {"label": "Shared live location earlier", "effect": "+"},
+                    {"label": "Consistent with nearby reports", "effect": "+"},
+                ],
+            },
             "status": "new",
             "merged_into": None,
             "report_ids": [],
