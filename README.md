@@ -32,6 +32,8 @@ Official channels like SaveME 999 and NADMA's MyDIMS get reports to government a
 
 More detail: [docs/how-it-works.md](docs/how-it-works.md)
 
+**Judges:** a five-minute testing walkthrough (reroute, boat fallback, SOS intake, Telegram loop) is in [docs/how-to-test.md](docs/how-to-test.md).
+
 ## Tech stack
 
 | Part | Built with |
