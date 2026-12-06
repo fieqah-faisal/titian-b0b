@@ -1,8 +1,13 @@
 """Load the Sri Muda street graph once and expose road_id <-> edge helpers.
 
-The OSMnx graph (``data/srimuda.graphml``) is the routing substrate for
-``plan_route`` and the replan loop. Loading it is relatively slow, so this
-module caches the loaded graph process-wide (lazy, load-once).
+The graph (``data/srimuda.graphml``) is the routing substrate for
+``plan_route`` and the replan loop. It is loaded as a ``networkx.MultiDiGraph``
+via ``networkx.read_graphml`` (no osmnx dependency, so routing deploys to Cloud
+Functions without GDAL/geopandas). ``read_graphml`` returns every attribute as a
+string, so the numeric edge weights ``travel_time`` and ``length`` are coerced
+to float on load (routing's ``nx.path_weight`` raises ``TypeError`` on string
+weights). Loading is relatively slow, so this module caches the loaded graph
+process-wide (lazy, load-once).
 
 road_id convention (AGENTS.md): ``road_id = f"{min(u,v)}_{max(u,v)}"`` for the
 two OSM node ids of an edge. This matches ``data/roads.geojson`` exactly (100%),
@@ -37,21 +42,40 @@ def road_id_for(u: Any, v: Any) -> str:
 
 
 def load_graph(path: str | None = None):
-    """Load (and cache) the OSMnx street graph.
+    """Load (and cache) the street graph via networkx.
 
     Returns a ``networkx.MultiDiGraph`` with ``travel_time`` (seconds) and
-    ``length`` (metres) on every edge and ``x``(lon)/``y``(lat) on every node.
-    Cached per path so repeated calls in one process are free.
+    ``length`` (metres) coerced to float on every edge and ``x``(lon)/``y``(lat)
+    on every node. The path resolves from ``TITIAN_GRAPH_PATH`` (so the
+    functions runtime can point at a bundled copy), else the ``path`` argument,
+    else the repo-root default. Cached per resolved path so repeated calls in
+    one process are free.
     """
-    resolved = path or _DEFAULT_GRAPH_PATH
+    resolved = os.environ.get("TITIAN_GRAPH_PATH") or path or _DEFAULT_GRAPH_PATH
     cached = _GRAPH_CACHE.get(resolved)
     if cached is not None:
         return cached
-    import osmnx as ox  # lazy: heavy import only when routing is actually used
+    import networkx as nx  # lazy: only when routing is actually used
 
-    graph = ox.load_graphml(resolved)
+    graph = nx.read_graphml(resolved)
+    _coerce_edge_weights(graph)
     _GRAPH_CACHE[resolved] = graph
     return graph
+
+
+def _coerce_edge_weights(graph) -> None:
+    """Coerce edge ``travel_time`` and ``length`` to float in place.
+
+    ``networkx.read_graphml`` returns every attribute as a string (the graphml
+    declares ``attr.type='string'``); routing's ``nx.path_weight`` raises
+    ``TypeError`` on string weights, so numeric edge weights must be float.
+    Missing/None values are left untouched (guarded).
+    """
+    for _u, _v, _k, d in graph.edges(keys=True, data=True):
+        for key in ("travel_time", "length"):
+            val = d.get(key)
+            if val is not None and not isinstance(val, float):
+                d[key] = float(val)
 
 
 def nearest_node(graph, lat: float, lon: float):

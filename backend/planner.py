@@ -76,7 +76,7 @@ def _load_points(db) -> tuple[list[Point], list[Point]]:
     import json
     import os
 
-    path = os.path.join(
+    path = os.environ.get("TITIAN_POINTS_PATH") or os.path.join(
         os.path.dirname(os.path.dirname(__file__)),
         "dashboard",
         "public",
