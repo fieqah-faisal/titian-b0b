@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   addDoc,
   collection,
@@ -166,6 +166,33 @@ function PlanPanel({
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(null) // { type, message }
+  // Two-step confirm for resolving: { status, label } once armed, else null.
+  const [pendingResolve, setPendingResolve] = useState(null)
+  const resolveTimerRef = useRef(null)
+
+  // Clear the arm-timer on unmount, and whenever the selected case changes
+  // (so an armed confirm never carries over to a different case).
+  useEffect(() => {
+    return () => {
+      if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current)
+    }
+  }, [])
+  useEffect(() => {
+    setPendingResolve(null)
+    if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current)
+  }, [selectedCase?.id])
+
+  // Arm a resolve action; auto-cancels after 4s if not confirmed.
+  const armResolve = (nextStatus, label) => {
+    setStatus(null)
+    setPendingResolve({ status: nextStatus, label })
+    if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current)
+    resolveTimerRef.current = setTimeout(() => setPendingResolve(null), 4000)
+  }
+  const cancelResolve = () => {
+    setPendingResolve(null)
+    if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current)
+  }
 
   // In mock mode the case IDs don't exist in Firestore, so writing would fail
   // and leave junk in the log. Buttons still work, but only show a toast.
@@ -233,7 +260,9 @@ function PlanPanel({
   }
 
   // Resolve the case to a terminal status (rescued / handed_to_999 / closed).
+  // Called only after the two-step confirm.
   const resolveCase = async (nextStatus, label) => {
+    cancelResolve()
     if (busy) return
     if (usingMock) {
       setStatus({ type: 'mock', message: 'Mock mode: not saved' })
@@ -449,32 +478,61 @@ function PlanPanel({
             <h3 className="tt-title flex items-center gap-2">
               <span aria-hidden="true">🏁</span> Resolve case
             </h3>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => resolveCase('rescued', 'rescued')}
-                disabled={(!canWrite && !usingMock) || busy}
-                className="tt-btn-success flex-1"
-              >
-                ✓ Rescued
-              </button>
-              <button
-                type="button"
-                onClick={() => resolveCase('handed_to_999', 'handed to 999')}
-                disabled={(!canWrite && !usingMock) || busy}
-                className="tt-btn-ghost flex-1"
-              >
-                ☎ 999
-              </button>
-              <button
-                type="button"
-                onClick={() => resolveCase('closed', 'closed')}
-                disabled={(!canWrite && !usingMock) || busy}
-                className="tt-btn-ghost flex-1"
-              >
-                Close
-              </button>
-            </div>
+            {pendingResolve ? (
+              <div className="mt-2 flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5">
+                <p className="text-sm font-medium text-amber-800">
+                  Mark this case <strong>{pendingResolve.label}</strong>? This moves
+                  it to Resolved.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      resolveCase(pendingResolve.status, pendingResolve.label)
+                    }
+                    disabled={busy}
+                    className="tt-btn-danger flex-1"
+                  >
+                    {busy ? 'Working…' : `Confirm ${pendingResolve.label}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelResolve}
+                    disabled={busy}
+                    className="tt-btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => armResolve('rescued', 'rescued')}
+                  disabled={(!canWrite && !usingMock) || busy}
+                  className="tt-btn-success flex-1"
+                >
+                  ✓ Rescued
+                </button>
+                <button
+                  type="button"
+                  onClick={() => armResolve('handed_to_999', 'handed to 999')}
+                  disabled={(!canWrite && !usingMock) || busy}
+                  className="tt-btn-ghost flex-1"
+                >
+                  ☎ 999
+                </button>
+                <button
+                  type="button"
+                  onClick={() => armResolve('closed', 'closed')}
+                  disabled={(!canWrite && !usingMock) || busy}
+                  className="tt-btn-ghost flex-1"
+                >
+                  Close
+                </button>
+              </div>
+            )}
           </div>
         )}
 
