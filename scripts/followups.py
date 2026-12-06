@@ -69,7 +69,7 @@ def in_demo_area(loc: dict[str, Any] | None) -> bool:
     return a["lat_min"] <= lat <= a["lat_max"] and a["lon_min"] <= lon <= a["lon_max"]
 
 
-_FLOOD_FILE = os.path.join(
+_FLOOD_FILE = os.environ.get("TITIAN_FLOOD_PATH") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "dashboard", "public", "data", "flood_area.geojson",
 )
