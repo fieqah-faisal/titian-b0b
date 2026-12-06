@@ -7,6 +7,8 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+import { humanizeRoadIds, roadDisplayName } from '../lib/display'
+import { useRoadNames } from '../hooks/useRoadNames'
 
 function etaLabel(min) {
   return min != null ? `${min} min` : 'ETA unknown'
@@ -161,6 +163,7 @@ function PlanPanel({
 }) {
   const current = selectedCase?.current_plan ?? null
   const previous = selectedCase?.previous_plan ?? null
+  const roadNames = useRoadNames()
 
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState('')
@@ -379,8 +382,8 @@ function PlanPanel({
         {checks.length > 0 ? (
           <ul className="mt-1 flex flex-wrap gap-1">
             {checks.map((rid) => (
-              <li key={rid} className="tt-chip bg-white font-mono text-xs text-slate-700">
-                {rid}
+              <li key={rid} className="tt-chip bg-white text-xs text-slate-700">
+                {roadDisplayName(roadNames[rid])}
               </li>
             ))}
           </ul>
@@ -401,7 +404,9 @@ function PlanPanel({
         </div>
 
         {current.what_changed && (
-          <p className="mt-2 text-slate-700">{current.what_changed}</p>
+          <p className="mt-2 text-slate-700">
+            {humanizeRoadIds(current.what_changed, roadNames)}
+          </p>
         )}
 
         <div className="mt-3 flex items-center gap-2 rounded-lg bg-white/70 p-2 text-sm">
